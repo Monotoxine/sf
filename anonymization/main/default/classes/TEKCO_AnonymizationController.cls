@@ -300,6 +300,12 @@ public with sharing class TEKCO_AnonymizationController {
         return results;
     }
 
+    @AuraEnabled
+    public static Integer recoverAbandonedRuns() {
+        TEKCO_AnonymizationGuard.assertCanAnonymize();
+        return TEKCO_AnonymizationGuard.recoverAbandonedRuns();
+    }
+
     @AuraEnabled(cacheable=false)
     public static List<TEKCO_AnonymizationAuditLog__c> getAuditLogs() {
         TEKCO_AnonymizationGuard.assertCanAnonymize();

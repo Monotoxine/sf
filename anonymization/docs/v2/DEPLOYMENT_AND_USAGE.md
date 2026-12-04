@@ -433,6 +433,10 @@ recorded — the most recent first, so the oldest values win — and closes it w
 so: `Aborted` when the job was aborted, `Failed` when it failed or no longer exists. The message
 comes first in the error column; the errors the run had already recorded are kept after it. This works whoever launches next: the snapshot names whose bypass it is.
 
+**Or repair it straight away**: while a run shows `Running`, **Recent Runs** shows a
+**Restore bypass** button, in both tabs. It does the same as the next launch, without starting a
+run: runs still in progress are left alone, and a toast says how many were closed.
+
 **Until then the flags stay on.** They are scoped to the user, not to the batch: every action
 of that user in the sandbox — record edits, data loads, other tooling — runs with all automation
 bypassed. In AmerUAT, an abort on 03/12 left *AL Process Automation* with every flag on, and

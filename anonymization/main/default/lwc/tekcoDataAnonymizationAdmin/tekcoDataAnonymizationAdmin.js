@@ -8,6 +8,7 @@ import getRecordTypes     from '@salesforce/apex/TEKCO_AnonymizationController.g
 import getFieldConfigs    from '@salesforce/apex/TEKCO_AnonymizationController.getFieldConfigs';
 import getPreviewCounts   from '@salesforce/apex/TEKCO_AnonymizationController.getPreviewCounts';
 import getAuditLogs       from '@salesforce/apex/TEKCO_AnonymizationController.getAuditLogs';
+import recoverAbandonedRuns from '@salesforce/apex/TEKCO_AnonymizationController.recoverAbandonedRuns';
 import getConfigHealth    from '@salesforce/apex/TEKCO_AnonymizationController.getConfigHealth';
 import startAnonymization from '@salesforce/apex/TEKCO_AnonymizationController.startAnonymization';
 import previewSample      from '@salesforce/apex/TEKCO_AnonymizationController.previewSample';
@@ -374,6 +375,22 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
         this.fieldConfigs = this.fieldConfigs.map(cfg => visible.has(cfg.configKey) ? { ...cfg, deleteHistory: false } : cfg);
     }
     handleRefreshLogs()           { this.loadAuditLogs(); }
+
+    handleRestoreBypass() {
+        recoverAbandonedRuns()
+            .then(count => {
+                this.showToast(
+                    count > 0 ? 'Bypass restored' : 'Nothing to restore',
+                    count > 0
+                        ? `${count} stopped run(s) closed and their automation bypass restored.`
+                        : 'The runs shown as Running are still in progress.',
+                    count > 0 ? 'success' : 'info'
+                );
+                this.loadAuditLogs();
+                this.loadByIdAuditLogs();
+            })
+            .catch(err => this.showError('Restore bypass failed', err));
+    }
 
     handleFieldToggle(event) {
         const configKey = event.target.dataset.key;
@@ -746,6 +763,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     get hasByIdAnyValid()         { return !!(this.byIdResolveResult?.totalValid > 0); }
     get byIdExternalIdFieldDisabled() { return !this.byIdTargetObject || this.byIdExternalIdFieldOptions.length === 0; }
     get hasByIdAuditLogs()        { return this.byIdAuditLogs.length > 0; }
+    get hasRunningByIdLog()       { return this.byIdAuditLogs.some(log => log.TEKCO_Status__c === 'Running'); }
 
     get hasByIdSampleObjects()    { return this.byIdSampleObjectOptions.length > 0; }
     get hasByIdSampleRows()        { return this.byIdSampleRows.length > 0; }
@@ -805,6 +823,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     get hasSampleWarnings()    { return this.sampleWarnings.length > 0; }
     get isSampleDisabled()     { return !this.sampleObject || this.isLoadingSample; }
     get hasAuditLogs()         { return this.auditLogs.length > 0; }
+    get hasRunningLog()        { return this.auditLogs.some(log => log.TEKCO_Status__c === 'Running'); }
     get hasRecordTypeOptions() { return this.recordTypeOptions.length > 0; }
     get isStartDisabled()      { return !this.hasPermission || this.isRunning; }
     get startLabel()           { return this.isRunning ? 'Running...' : 'Launch Anonymization'; }

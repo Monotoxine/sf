@@ -461,16 +461,17 @@ private class TEKCO_AnonymizationGuardTest {
         insert new List<TEKCO_AnonymizationAuditLog__c>{ abandoned, unrecorded };
 
         Test.startTest();
-        TEKCO_AnonymizationGuard.recoverAbandonedRuns();
+        Integer recovered = TEKCO_AnonymizationGuard.recoverAbandonedRuns();
         Test.stopTest();
 
+        System.assertEquals(2, recovered, 'Both abandoned runs are counted');
         Map<Id, TEKCO_AnonymizationAuditLog__c> logs = new Map<Id, TEKCO_AnonymizationAuditLog__c>([
             SELECT TEKCO_Status__c, TEKCO_EndTime__c, TEKCO_ErrorMessage__c
             FROM TEKCO_AnonymizationAuditLog__c WHERE Id IN :new List<Id>{ abandoned.Id, unrecorded.Id }
         ]);
         System.assertEquals('Failed', logs.get(abandoned.Id).TEKCO_Status__c);
         System.assertNotEquals(null, logs.get(abandoned.Id).TEKCO_EndTime__c);
-        System.assert(logs.get(abandoned.Id).TEKCO_ErrorMessage__c.startsWith('Closed when the next run started'),
+        System.assert(logs.get(abandoned.Id).TEKCO_ErrorMessage__c.startsWith('Closed after its job'),
             logs.get(abandoned.Id).TEKCO_ErrorMessage__c);
         System.assert(logs.get(abandoned.Id).TEKCO_ErrorMessage__c.contains('was restored'),
             logs.get(abandoned.Id).TEKCO_ErrorMessage__c);

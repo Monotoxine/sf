@@ -383,11 +383,16 @@
             <div class="slds-m-top_large">
                 <div class="slds-grid slds-grid_align-spread slds-m-bottom_small">
                     <h3 class="slds-text-heading_small">Recent Runs</h3>
-                    <lightning-button-icon
-                        icon-name="utility:refresh"
-                        alternative-text="Refresh"
-                        onclick={handleRefreshLogs}>
-                    </lightning-button-icon>
+                    <div>
+                        <template if:true={hasRunningLog}>
+                            <lightning-button label="Restore bypass" title="Closes the runs whose job was aborted or died, and restores the automation bypass they recorded. Runs still in progress are left alone." onclick={handleRestoreBypass} class="slds-m-right_x-small"></lightning-button>
+                        </template>
+                        <lightning-button-icon
+                            icon-name="utility:refresh"
+                            alternative-text="Refresh"
+                            onclick={handleRefreshLogs}>
+                        </lightning-button-icon>
+                    </div>
                 </div>
 
                 <template if:true={hasAuditLogs}>
@@ -749,7 +754,12 @@
                 <div class="slds-m-top_large">
                     <div class="slds-grid slds-grid_align-spread slds-m-bottom_small">
                         <h3 class="slds-text-heading_small">Recent Runs</h3>
-                        <lightning-button-icon icon-name="utility:refresh" alternative-text="Refresh" onclick={handleByIdRefreshLogs}></lightning-button-icon>
+                        <div>
+                            <template if:true={hasRunningByIdLog}>
+                                <lightning-button label="Restore bypass" title="Closes the runs whose job was aborted or died, and restores the automation bypass they recorded. Runs still in progress are left alone." onclick={handleRestoreBypass} class="slds-m-right_x-small"></lightning-button>
+                            </template>
+                            <lightning-button-icon icon-name="utility:refresh" alternative-text="Refresh" onclick={handleByIdRefreshLogs}></lightning-button-icon>
+                        </div>
                     </div>
                     <template if:true={hasByIdAuditLogs}>
                         <div style="overflow-x:auto">

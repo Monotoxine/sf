@@ -20,6 +20,7 @@
        A later launch closes a run whose job was aborted or died without reaching finish(),
        and restores the bypass settings that run recorded. An aborted job's run is closed as
        Aborted, any other as Failed; the run's own errors are kept.
+     - A Restore bypass button in Recent Runs does the same repair at once, without a run.
      - A deactivated EmailMessage pattern record stops the deletion, as for any pattern.
      - Case_EmailMessage no longer asks for history deletion: EmailMessage has no field history.
      - The destructive removes the Contact_Patient_* configs, whose SSN_SEQUENTIAL would overwrite

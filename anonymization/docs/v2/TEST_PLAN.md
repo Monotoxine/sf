@@ -850,7 +850,8 @@ and restore it.
 **Expected**: every checkbox on your user's record is **still ticked**, and the audit log stays
 on `Running`. Its `TEKCO_BypassSnapshot__c` holds the values from before the run.
 
-**Then launch again**, with any small scope. Before it starts, open the custom setting again.
+**Then press Restore bypass** in Recent Runs, or launch again with any small scope. Open the
+custom setting again.
 
 **Expected**: the aborted log is `Aborted`, its error message says the bypass was restored, and
 your record shows the values from before the first run until the new run raises them again. When

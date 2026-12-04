@@ -32,14 +32,15 @@ public inherited sharing class TEKCO_AnonymizationGuard {
         }
     }
 
-    public static void recoverAbandonedRuns() {
+    public static Integer recoverAbandonedRuns() {
         List<TEKCO_AnonymizationAuditLog__c> running = runningLogs();
         Map<Id, AsyncApexJob> jobsById = loadJobs(running);
+        Integer recovered = 0;
         for (TEKCO_AnonymizationAuditLog__c log : running) {
             if (isLive(log, jobsById)) continue;
 
             AsyncApexJob job = jobsById.get(asJobId(log.TEKCO_JobId__c));
-            String ending = 'Closed when the next run started: its job '
+            String ending = 'Closed after its job '
                 + (job != null ? 'ended as ' + job.Status : 'never started or no longer exists')
                 + ' without reaching finish(). ';
             if (String.isNotBlank(log.TEKCO_BypassSnapshot__c)) {
@@ -56,7 +57,9 @@ public inherited sharing class TEKCO_AnonymizationGuard {
                 log.Id, job != null && job.Status == 'Aborted' ? 'Aborted' : 'Failed', ending,
                 log.TEKCO_ErrorMessage__c
             );
+            recovered++;
         }
+        return recovered;
     }
 
     private static List<TEKCO_AnonymizationAuditLog__c> runningLogs() {
