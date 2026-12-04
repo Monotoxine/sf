@@ -53,7 +53,8 @@ public inherited sharing class TEKCO_AnonymizationGuard {
                 ending += 'Its bypass state was not recorded: check the bypass settings of the user who launched it.';
             }
             TEKCO_AnonymizationAuditService.closeAbandoned(
-                log.Id, job != null && job.Status == 'Aborted' ? 'Aborted' : 'Failed', ending
+                log.Id, job != null && job.Status == 'Aborted' ? 'Aborted' : 'Failed', ending,
+                log.TEKCO_ErrorMessage__c
             );
         }
     }
@@ -61,7 +62,7 @@ public inherited sharing class TEKCO_AnonymizationGuard {
     private static List<TEKCO_AnonymizationAuditLog__c> runningLogs() {
         return [
             SELECT Id, Name, TEKCO_JobId__c, TEKCO_StartTime__c, TEKCO_TriggeredBy__r.Name,
-                   TEKCO_BypassSnapshot__c
+                   TEKCO_BypassSnapshot__c, TEKCO_ErrorMessage__c
             FROM TEKCO_AnonymizationAuditLog__c
             WHERE TEKCO_Status__c = 'Running'
             ORDER BY TEKCO_StartTime__c DESC

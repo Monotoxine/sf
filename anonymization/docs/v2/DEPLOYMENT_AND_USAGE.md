@@ -134,6 +134,7 @@ has v2 needs only that, not the whole package. Every component in it is also in
 | `(No brand)` brand option | a run filtered by brands never reached the records with no brand |
 | The six `User_*` configs exclude `%airliquide.com%`, not `%airliquide.com` | in a sandbox, internal e-mails end in `.invalid`, so the old filter excluded none |
 | `TEKCO_BypassSnapshot__c` on the audit log; each launch repairs aborted runs | an abort left the launcher's bypass raised, and every later run kept it raised |
+| `Case_EmailMessage` no longer asks for history deletion | EmailMessage has no field history: every run logged *"Field history not enabled for object, skipped: EmailMessage"* |
 
 Deploy it with the destructive manifest, which removes the `Contact_Patient_*` and
 `SAMCO_PrescriberPreferences_*` configs:
@@ -429,7 +430,8 @@ on `Running`.
 **The next launch repairs it.** Before raising its own bypass, every launch looks for `Running`
 logs whose job has ended (aborted, failed, or gone), restores the bypass values each one
 recorded — the most recent first, so the oldest values win — and closes it with a message saying
-so: `Aborted` when the job was aborted, `Failed` when it failed or no longer exists. This works whoever launches next: the snapshot names whose bypass it is.
+so: `Aborted` when the job was aborted, `Failed` when it failed or no longer exists. The message
+comes first in the error column; the errors the run had already recorded are kept after it. This works whoever launches next: the snapshot names whose bypass it is.
 
 **Until then the flags stay on.** They are scoped to the user, not to the batch: every action
 of that user in the sandbox — record edits, data loads, other tooling — runs with all automation
@@ -519,7 +521,7 @@ Behaviour is driven entirely by Custom Metadata, from **Setup → Custom Metadat
 | `CLEAR` | Empties the field. |
 | `ZERO_MASK` | Regex-driven masking. |
 | `EMAIL_MESSAGE_LOREM` | EmailMessage: on a Draft, the configured field (`TextBody`) gets Lorem Ipsum; a non-Draft record is deleted. See the limits in section 15. |
-| `EMAIL_MESSAGE_DELETE` | EmailMessage: the record is deleted, draft or sent. `Case_EmailMessage` uses it: updating a draft is refused (*"… is an invalid From email address"*) when its From address no longer matches a user or an org-wide address, which is the case in a refreshed sandbox, where every user e-mail ends in `.invalid`. |
+| `EMAIL_MESSAGE_DELETE` | EmailMessage: the record is deleted, draft or sent. Deactivating the pattern record stops the deletion, as for any pattern. `Case_EmailMessage` uses it: updating a draft is refused (*"… is an invalid From email address"*) when its From address no longer matches a user or an org-wide address, which is the case in a refreshed sandbox, where every user e-mail ends in `.invalid`. |
 | `DELETE_CONTENT_DOCUMENT` | Deletes the record's files. Handled by the file phase; no field change. |
 | `KEEP` | Explicit no-op. Needs no pattern record. |
 

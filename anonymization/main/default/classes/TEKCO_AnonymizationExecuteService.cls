@@ -28,6 +28,8 @@ public inherited sharing class TEKCO_AnonymizationExecuteService {
 
         for (TEKCO_AnonymizationFieldConfig__mdt fc : fieldConfigs) {
             String patternType = fc.TEKCO_PatternType__c;
+            TEKCO_AnonymizationPattern__mdt pattern = patternsByType.get(patternType);
+            if (pattern == null || !pattern.TEKCO_IsActive__c) continue;
 
             if (TEKCO_AnonymizationPatternService.isEmailMessagePattern(patternType)) {
                 if (patternType == TEKCO_AnonymizationPatternService.PATTERN_EMAIL_MESSAGE_LOREM
@@ -52,9 +54,6 @@ public inherited sharing class TEKCO_AnonymizationExecuteService {
                 String rtDvName = recordTypeId != null ? recordTypeDevNameById.get(recordTypeId) : null;
                 if (rtDvName == null || !ruleRecordTypes.contains(rtDvName)) continue;
             }
-
-            TEKCO_AnonymizationPattern__mdt pattern = patternsByType.get(patternType);
-            if (pattern == null || !pattern.TEKCO_IsActive__c) continue;
 
             String currentValue;
             try { currentValue = (String) record.get(fc.TEKCO_FieldApiName__c); }

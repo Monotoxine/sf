@@ -256,6 +256,14 @@ private class TEKCO_AnonymizationExecuteServiceTest {
     }
 
     private static TEKCO_AnonymizationExecuteService.RecordOutcome applyEmailPattern(EmailMessage email, String patternType) {
+        return applyEmailPattern(email, patternType, new Map<String, TEKCO_AnonymizationPattern__mdt>{
+            patternType => new TEKCO_AnonymizationPattern__mdt(DeveloperName = patternType, TEKCO_IsActive__c = true)
+        });
+    }
+
+    private static TEKCO_AnonymizationExecuteService.RecordOutcome applyEmailPattern(
+        EmailMessage email, String patternType, Map<String, TEKCO_AnonymizationPattern__mdt> patterns
+    ) {
         return TEKCO_AnonymizationExecuteService.applyPatternsTo(
             email,
             new List<TEKCO_AnonymizationFieldConfig__mdt>{ new TEKCO_AnonymizationFieldConfig__mdt(
@@ -264,7 +272,7 @@ private class TEKCO_AnonymizationExecuteServiceTest {
                 TEKCO_PatternType__c   = patternType,
                 TEKCO_IsActive__c      = true
             ) },
-            new Map<String, TEKCO_AnonymizationPattern__mdt>(),
+            patterns,
             new Map<Id, String>(),
             null
         );
@@ -290,5 +298,15 @@ private class TEKCO_AnonymizationExecuteServiceTest {
 
         EmailMessage sent = new EmailMessage(Status = '3', TextBody = 'secret body');
         System.assertEquals(true, applyEmailPattern(sent, 'EMAIL_MESSAGE_LOREM').toDelete);
+    }
+
+    @isTest
+    static void applyPatternsTo_inactiveEmailMessageDelete_deletesNothing() {
+        EmailMessage email = new EmailMessage(Status = '3', TextBody = 'secret body');
+        TEKCO_AnonymizationExecuteService.RecordOutcome outcome = applyEmailPattern(
+            email, 'EMAIL_MESSAGE_DELETE', new Map<String, TEKCO_AnonymizationPattern__mdt>()
+        );
+        System.assertEquals(false, outcome.toDelete, 'A pattern record deactivated in Setup stops the deletion');
+        System.assertEquals(false, outcome.modified);
     }
 }

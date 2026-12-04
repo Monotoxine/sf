@@ -453,9 +453,10 @@ private class TEKCO_AnonymizationGuardTest {
             TEKCO_BypassSnapshot__c = JSON.serialize(snapshot)
         );
         TEKCO_AnonymizationAuditLog__c unrecorded = new TEKCO_AnonymizationAuditLog__c(
-            TEKCO_Status__c    = 'Running',
-            TEKCO_StartTime__c = Datetime.now().addHours(-3),
-            TEKCO_JobId__c     = '707000000000001AAA'
+            TEKCO_Status__c       = 'Running',
+            TEKCO_StartTime__c    = Datetime.now().addHours(-3),
+            TEKCO_JobId__c        = '707000000000001AAA',
+            TEKCO_ErrorMessage__c = 'error from an earlier step'
         );
         insert new List<TEKCO_AnonymizationAuditLog__c>{ abandoned, unrecorded };
 
@@ -476,6 +477,8 @@ private class TEKCO_AnonymizationGuardTest {
         System.assertEquals('Failed', logs.get(unrecorded.Id).TEKCO_Status__c);
         System.assert(logs.get(unrecorded.Id).TEKCO_ErrorMessage__c.contains('was not recorded'),
             logs.get(unrecorded.Id).TEKCO_ErrorMessage__c);
+        System.assert(logs.get(unrecorded.Id).TEKCO_ErrorMessage__c.endsWith('error from an earlier step'),
+            'The run\'s own errors are kept after the closing message');
         System.assertEquals(UserInfo.getUserId(), snapshot.userId, 'The snapshot names whose bypass it is');
     }
 
