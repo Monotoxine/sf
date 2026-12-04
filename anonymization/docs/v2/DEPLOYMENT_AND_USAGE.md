@@ -243,7 +243,9 @@ naming the config's DeveloperName so it can be found in Setup.
 ### Brands
 
 Restricts processing to records belonging to specific brands. Move brands from **Available**
-to **Selected**, or use **Select All**. **No brand selected means no brand restriction** —
+to **Selected**, or use **Select All**. Each brand shows its API name after its label, e.g.
+`Prairie Oxygen Ltd. (CA_POX)`, so typing `CA_` lists the Canadian brands; the audit log records
+the API names. **No brand selected means no brand restriction** —
 every record is in scope.
 
 > Objects with no `TEKCO_Brand__c` field but with `TEKCO_Country__c` are filtered by country

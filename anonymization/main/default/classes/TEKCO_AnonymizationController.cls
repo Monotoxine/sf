@@ -50,7 +50,9 @@ public with sharing class TEKCO_AnonymizationController {
                 for (Schema.PicklistEntry entry : fieldDescriptor.getPicklistValues()) {
                     if (entry.isActive()) {
                         brandOptions.add(new Map<String, String>{
-                            'label' => entry.getLabel(),
+                            'label' => entry.getLabel() == entry.getValue()
+                                ? entry.getLabel()
+                                : entry.getLabel() + ' (' + entry.getValue() + ')',
                             'value' => entry.getValue()
                         });
                     }

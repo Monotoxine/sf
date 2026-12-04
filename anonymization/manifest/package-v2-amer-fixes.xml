@@ -15,6 +15,7 @@
      - A (No brand) brand option selects the records whose brand is empty.
      - The User configs exclude %airliquide.com%: internal e-mails end in .invalid in a sandbox.
      - The countries mapped from the selected brands are listed once each in the country condition.
+     - The brand list shows each brand's API name after its label.
      - The destructive removes the Contact_Patient_* configs, whose SSN_SEQUENTIAL would overwrite
        SSN_UNIQUE, and the SAMCO_PrescriberPreferences_* configs, which name no existing object.
      (replace ~- with double dashes; XML comments cannot contain them)
