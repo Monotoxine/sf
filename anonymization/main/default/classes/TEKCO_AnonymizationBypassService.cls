@@ -61,6 +61,19 @@ public inherited sharing class TEKCO_AnonymizationBypassService {
         }
     }
 
+    public static void lockOrgWideRow() {
+        if (!bypassAvailable()) return;
+        List<SObject> orgDefault = Database.queryWithBinds(
+            'SELECT Id FROM ' + bypassObject() + ' WHERE SetupOwnerId = :orgId LIMIT 1 FOR UPDATE',
+            new Map<String, Object>{ 'orgId' => UserInfo.getOrganizationId() },
+            AccessLevel.SYSTEM_MODE
+        );
+        if (orgDefault.isEmpty()) {
+            System.debug(LoggingLevel.WARN, 'No org-wide ' + bypassObject()
+                + ' row to lock; same-time schedules are not serialized.');
+        }
+    }
+
     public static BypassSnapshot activate() {
         BypassSnapshot snapshot = new BypassSnapshot();
         snapshot.userId = UserInfo.getUserId();

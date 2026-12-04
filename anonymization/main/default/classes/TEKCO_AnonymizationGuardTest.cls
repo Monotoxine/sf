@@ -484,6 +484,26 @@ private class TEKCO_AnonymizationGuardTest {
     }
 
     @isTest
+    static void recoverAbandonedRuns_anUnreadableSnapshotStillClosesTheLog() {
+        TEKCO_AnonymizationAuditLog__c log = new TEKCO_AnonymizationAuditLog__c(
+            TEKCO_Status__c         = 'Running',
+            TEKCO_StartTime__c      = Datetime.now().addHours(-2),
+            TEKCO_JobId__c          = '707000000000000AAA',
+            TEKCO_BypassSnapshot__c = 'not a snapshot'
+        );
+        insert log;
+
+        Integer recovered = TEKCO_AnonymizationGuard.recoverAbandonedRuns();
+
+        TEKCO_AnonymizationAuditLog__c closed = [
+            SELECT TEKCO_Status__c, TEKCO_ErrorMessage__c FROM TEKCO_AnonymizationAuditLog__c WHERE Id = :log.Id
+        ];
+        System.assertEquals(1, recovered);
+        System.assertEquals('Failed', closed.TEKCO_Status__c, 'Later launches are not blocked');
+        System.assert(closed.TEKCO_ErrorMessage__c.contains('could not be restored'), closed.TEKCO_ErrorMessage__c);
+    }
+
+    @isTest
     static void recoverAbandonedRuns_leavesALiveLaunchAlone() {
         TEKCO_AnonymizationAuditLog__c justLaunched = new TEKCO_AnonymizationAuditLog__c(
             TEKCO_Status__c = 'Running', TEKCO_StartTime__c = Datetime.now()

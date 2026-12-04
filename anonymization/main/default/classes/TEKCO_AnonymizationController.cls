@@ -18,7 +18,7 @@ public with sharing class TEKCO_AnonymizationController {
         if (cfg.usesBrandObject()) {
             // Portugal mode: query the brand lookup object
             if (String.isBlank(cfg.brandObjectApiName) || String.isBlank(cfg.brandCodeField)) {
-                throw new AuraHandledException(
+                throw TEKCO_AnonymizationGuard.rejection(
                     'Org config error: TEKCO_BrandObjectApiName__c and TEKCO_BrandCodeField__c must be set when using a brand object.'
                 );
             }
@@ -35,7 +35,7 @@ public with sharing class TEKCO_AnonymizationController {
                     brandOptions.add(new Map<String, String>{ 'label' => label, 'value' => code });
                 }
             } catch (Exception e) {
-                throw new AuraHandledException(
+                throw TEKCO_AnonymizationGuard.rejection(
                     'Could not load brands from ' + cfg.brandObjectApiName + '. Error: ' + e.getMessage()
                 );
             }
@@ -57,7 +57,7 @@ public with sharing class TEKCO_AnonymizationController {
                     }
                 }
             } catch (Exception e) {
-                throw new AuraHandledException(
+                throw TEKCO_AnonymizationGuard.rejection(
                     'Could not load TEKCO_Brands picklist values. Verify that Account.TEKCO_Brand__c uses the TEKCO_Brands global value set. Error: '
                     + e.getMessage()
                 );
@@ -224,7 +224,7 @@ public with sharing class TEKCO_AnonymizationController {
 
         Integer queriesRemaining = Limits.getLimitQueries() - Limits.getQueries();
         if (objectsToCount.size() > queriesRemaining) {
-            throw new AuraHandledException(
+            throw TEKCO_AnonymizationGuard.rejection(
                 'Preview requires ' + objectsToCount.size() + ' queries but only '
                 + queriesRemaining + ' remain in this transaction. Select fewer objects.'
             );
@@ -332,7 +332,7 @@ public with sharing class TEKCO_AnonymizationController {
         try {
             return TEKCO_AnonymizationGuard.validateConfiguration();
         } catch (Exception e) {
-            throw new AuraHandledException('Configuration check failed: ' + e.getMessage());
+            throw TEKCO_AnonymizationGuard.rejection('Configuration check failed: ' + e.getMessage());
         }
     }
 
@@ -352,7 +352,7 @@ public with sharing class TEKCO_AnonymizationController {
         } catch (AuraHandledException e) {
             throw e;
         } catch (Exception e) {
-            throw new AuraHandledException('Preview failed: ' + e.getMessage());
+            throw TEKCO_AnonymizationGuard.rejection('Preview failed: ' + e.getMessage());
         }
     }
 

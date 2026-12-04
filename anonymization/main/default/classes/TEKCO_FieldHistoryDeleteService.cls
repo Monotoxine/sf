@@ -88,9 +88,9 @@ public inherited sharing class TEKCO_FieldHistoryDeleteService {
                     for (Database.Error dmlError : deleteResult.getErrors()) {
                         messages.add(dmlError.getMessage());
                     }
-                    outcome.errors.add(
-                        TEKCO_AnonymizationRunContext.cap(String.join(messages, '; '))
-                    );
+                    outcome.errors.add(TEKCO_AnonymizationRunContext.cap(
+                        deleteResult.getId() + ': ' + String.join(messages, '; ')
+                    ));
                 }
             }
         }

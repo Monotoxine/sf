@@ -44,12 +44,17 @@ public inherited sharing class TEKCO_AnonymizationGuard {
                 + (job != null ? 'ended as ' + job.Status : 'never started or no longer exists')
                 + ' without reaching finish(). ';
             if (String.isNotBlank(log.TEKCO_BypassSnapshot__c)) {
-                TEKCO_AnonymizationBypassService.restore(
-                    (TEKCO_AnonymizationBypassService.BypassSnapshot) JSON.deserialize(
-                        log.TEKCO_BypassSnapshot__c, TEKCO_AnonymizationBypassService.BypassSnapshot.class
-                    )
-                );
-                ending += 'The automation bypass of the user who launched it was restored.';
+                try {
+                    TEKCO_AnonymizationBypassService.restore(
+                        (TEKCO_AnonymizationBypassService.BypassSnapshot) JSON.deserialize(
+                            log.TEKCO_BypassSnapshot__c, TEKCO_AnonymizationBypassService.BypassSnapshot.class
+                        )
+                    );
+                    ending += 'The automation bypass of the user who launched it was restored.';
+                } catch (Exception e) {
+                    ending += 'Its bypass could not be restored (' + e.getMessage()
+                        + '): check the bypass settings of the user who launched it.';
+                }
             } else {
                 ending += 'Its bypass state was not recorded: check the bypass settings of the user who launched it.';
             }

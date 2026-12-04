@@ -22,12 +22,14 @@ public inherited sharing class TEKCO_ContentDocumentDeleteService {
     }
 
     private static void deleteServiceReports(Set<Id> parentIds, DeleteOutcome outcome) {
+        if (!TEKCO_AnonymizationOrgConfigService.hasObject('ServiceReport')) return;
         try {
             List<SObject> serviceReports = Database.query(
                 'SELECT Id FROM ServiceReport WHERE ParentId IN :parentIds'
             );
             deleteAll(serviceReports, 'ServiceReport', outcome);
         } catch (Exception e) {
+            addError(outcome, 'ServiceReport: ' + e.getMessage());
         }
     }
 

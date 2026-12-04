@@ -28,6 +28,11 @@
      - A deactivated EmailMessage pattern record stops the deletion, as for any pattern.
      - Case_EmailMessage no longer asks for history deletion: EmailMessage has no field history.
      - Case_EmailMessage filters ParentId != null: emails with no Case are left alone in every run.
+     - Case_ContentDocument covers every Case, not only CarePlan, which carries no file; and it
+       no longer asks for history deletion: a file rule has no field history.
+     - The scheduler locks the bypass setting named in the org config, not TEKCO_BypassSettings__c.
+     - ServiceReport deletion errors reach the log; a stored bypass that cannot be restored closes
+       its run instead of blocking every later launch; history deletion errors name the row.
      - Both tabs show errors on screen, keep their ticks and confirm the same way; the code is
        tidied (shared constants and helpers, no duplicates), with no change of behaviour.
      - The destructive removes the Contact_Patient_* configs, whose SSN_SEQUENTIAL would overwrite
@@ -69,6 +74,7 @@
         <members>TEKCO_AnonymizationPattern.ADDRESS_STREET_RANDOM</members>
         <members>TEKCO_AnonymizationPattern.EMAIL_MESSAGE_DELETE</members>
         <members>TEKCO_AnonymizationPattern.SSN_UNIQUE</members>
+        <members>TEKCO_AnonymizationFieldConfig.Case_ContentDocument</members>
         <members>TEKCO_AnonymizationFieldConfig.Case_EmailMessage</members>
         <members>TEKCO_AnonymizationFieldConfig.Contact_Email</members>
         <members>TEKCO_AnonymizationFieldConfig.Contact_FirstName</members>

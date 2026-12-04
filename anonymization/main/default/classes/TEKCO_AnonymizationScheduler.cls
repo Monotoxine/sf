@@ -44,15 +44,7 @@ public with sharing class TEKCO_AnonymizationScheduler implements Schedulable {
 
     /** Locks the org-wide bypass settings row until this transaction commits. */
     private static void lockAgainstSameTimeSchedules() {
-        List<TEKCO_BypassSettings__c> orgDefault = [
-            SELECT Id FROM TEKCO_BypassSettings__c
-            WHERE SetupOwnerId = :UserInfo.getOrganizationId()
-            LIMIT 1 FOR UPDATE
-        ];
-        if (orgDefault.isEmpty()) {
-            System.debug(LoggingLevel.WARN, 'TEKCO_AnonymizationScheduler: no org-wide '
-                + 'TEKCO_BypassSettings__c row to lock; same-time schedules are not serialized.');
-        }
+        TEKCO_AnonymizationBypassService.lockOrgWideRow();
     }
 
     private void recordRefusal(String reason) {

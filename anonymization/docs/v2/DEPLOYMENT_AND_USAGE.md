@@ -135,6 +135,7 @@ has v2 needs only that, not the whole package. Every component in it is also in
 | The six `User_*` configs exclude `%airliquide.com%`, not `%airliquide.com` | in a sandbox, internal e-mails end in `.invalid`, so the old filter excluded none |
 | `TEKCO_BypassSnapshot__c` on the audit log; each launch repairs aborted runs | an abort left the launcher's bypass raised, and every later run kept it raised |
 | `Case_EmailMessage` no longer asks for history deletion | EmailMessage has no field history: every run logged *"Field history not enabled for object, skipped: EmailMessage"* |
+| `Case_ContentDocument` covers every Case, no record type, and no longer asks for history deletion | it was limited to CarePlan, whose Cases carry no file in AmerUAT or EmeaUAT; the files sit on CASCO_Case, Prescriber, IntakeRequest and CareGap Cases. A file rule has no field history |
 | `Case_EmailMessage` filters `ParentId != null` | a run with no brand, or with `(No brand)`, also deleted the emails with no Case, such as the 111,455 Questionnaire Center reminders linked straight to patient Accounts in AmerUAT |
 
 Deploy it with the destructive manifest, which removes the `Contact_Patient_*` and
@@ -494,7 +495,7 @@ log with status **Refused** and the reason, and shows in Recent Runs.
 **Schedule it once.** Two schedules firing at the same instant both start before either has
 written its Running audit log, so the concurrency check lets both through, and two runs at once
 can leave the automation bypass in the wrong state. The scheduler guards against it: before
-launching, each scheduled run locks the org-wide `TEKCO_BypassSettings__c` row, so a second one
+launching, each scheduled run locks the org-wide row of the bypass setting named in the org config (`TEKCO_BypassSettings__c` in a TEKCO org), so a second one
 waits until the first has committed its Running log, then is refused by the concurrency check and
 records a Refused log naming the run in progress. Check Setup → Scheduled Jobs for duplicates
 anyway. Launches from the interface do not take this lock.
