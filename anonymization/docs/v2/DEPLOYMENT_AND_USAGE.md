@@ -390,7 +390,7 @@ before that field existed have it blank, and the queries fall back to the old di
 | **Log #** | Audit log record name. |
 | **Object(s)** | Objects processed. |
 | **Brands** | Brand filter, or `BY_ID (N record(s))`. |
-| **Status** | `Running`, `Success`, `Partial`, `Failed`. |
+| **Status** | `Running`, `Success`, `Partial`, `Failed`, `Aborted`, `Refused`. |
 | **Processed** | Source records whose values actually changed. |
 | **Failed** | Records that errored. |
 | **By** | User who launched. |
@@ -401,7 +401,9 @@ before that field existed have it blank, and the queries fall back to the old di
 | `Running` | At least one step is still in progress. |
 | `Success` | Everything processed, no errors. |
 | `Partial` | Completed, some records failed — read the error column. |
-| `Failed` | A chain-level error stopped execution. |
+| `Failed` | A chain-level error stopped execution, or its job failed or vanished without reaching `finish()` (set by the next launch). |
+| `Aborted` | Its job was aborted by hand. Set by the next launch: until then the log reads `Running`. |
+| `Refused` | A scheduled launch the guard refused, e.g. while another run was in progress. |
 
 **How Processed is counted:** a record counts only when at least one field value actually
 changed. Records already anonymized, matching no rule, or with all target fields blank are not
@@ -426,8 +428,8 @@ on `Running`.
 
 **The next launch repairs it.** Before raising its own bypass, every launch looks for `Running`
 logs whose job has ended (aborted, failed, or gone), restores the bypass values each one
-recorded — the most recent first, so the oldest values win — and closes it as `Failed` with a
-message saying so. This works whoever launches next: the snapshot names whose bypass it is.
+recorded — the most recent first, so the oldest values win — and closes it with a message saying
+so: `Aborted` when the job was aborted, `Failed` when it failed or no longer exists. This works whoever launches next: the snapshot names whose bypass it is.
 
 **Until then the flags stay on.** They are scoped to the user, not to the batch: every action
 of that user in the sandbox — record edits, data loads, other tooling — runs with all automation
@@ -435,7 +437,8 @@ bypassed. In AmerUAT, an abort on 03/12 left *AL Process Automation* with every 
 before this fix each later run captured that state and put it back.
 
 A run launched before `TEKCO_BypassSnapshot__c` existed has nothing recorded: the next launch
-closes it as `Failed`, says its bypass state is unknown, and the flags must be put back by hand.
+closes it as `Aborted` or `Failed`, says its bypass state is unknown, and the flags must be put
+back by hand.
 
 **To restore them by hand:**
 

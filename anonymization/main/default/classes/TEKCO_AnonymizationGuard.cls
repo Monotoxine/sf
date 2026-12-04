@@ -52,7 +52,9 @@ public inherited sharing class TEKCO_AnonymizationGuard {
             } else {
                 ending += 'Its bypass state was not recorded: check the bypass settings of the user who launched it.';
             }
-            TEKCO_AnonymizationAuditService.closeAbandoned(log.Id, ending);
+            TEKCO_AnonymizationAuditService.closeAbandoned(
+                log.Id, job != null && job.Status == 'Aborted' ? 'Aborted' : 'Failed', ending
+            );
         }
     }
 

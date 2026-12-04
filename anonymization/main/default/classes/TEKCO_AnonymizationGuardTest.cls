@@ -492,4 +492,28 @@ private class TEKCO_AnonymizationGuardTest {
             [SELECT TEKCO_Status__c FROM TEKCO_AnonymizationAuditLog__c WHERE Id = :justLaunched.Id].TEKCO_Status__c,
             'A launch under five minutes old with no job yet is treated as live');
     }
+
+    @isTest
+    static void recoverAbandonedRuns_anAbortedJobClosesTheLogAsAborted() {
+        TEKCO_AnonymizationAuditLog__c log = new TEKCO_AnonymizationAuditLog__c(
+            TEKCO_Status__c = 'Running', TEKCO_StartTime__c = Datetime.now().addHours(-1)
+        );
+        insert log;
+        TEKCO_AnonymizationRunContext ctx = new TEKCO_AnonymizationRunContext();
+        ctx.auditLogId = log.Id;
+
+        Test.startTest();
+        Id jobId = Database.executeBatch(new TEKCO_AnonymizationFieldBatch('Account', ctx));
+        System.abortJob(jobId);
+        log.TEKCO_JobId__c = jobId;
+        update log;
+        TEKCO_AnonymizationGuard.recoverAbandonedRuns();
+        Test.stopTest();
+
+        TEKCO_AnonymizationAuditLog__c closed = [
+            SELECT TEKCO_Status__c, TEKCO_ErrorMessage__c FROM TEKCO_AnonymizationAuditLog__c WHERE Id = :log.Id
+        ];
+        System.assertEquals('Aborted', closed.TEKCO_Status__c, closed.TEKCO_ErrorMessage__c);
+        System.assert(closed.TEKCO_ErrorMessage__c.contains('ended as Aborted'), closed.TEKCO_ErrorMessage__c);
+    }
 }

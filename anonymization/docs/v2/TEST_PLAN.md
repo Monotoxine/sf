@@ -852,7 +852,7 @@ on `Running`. Its `TEKCO_BypassSnapshot__c` holds the values from before the run
 
 **Then launch again**, with any small scope. Before it starts, open the custom setting again.
 
-**Expected**: the aborted log is `Failed`, its error message says the bypass was restored, and
+**Expected**: the aborted log is `Aborted`, its error message says the bypass was restored, and
 your record shows the values from before the first run until the new run raises them again. When
 the new run ends, they are the same values.
 

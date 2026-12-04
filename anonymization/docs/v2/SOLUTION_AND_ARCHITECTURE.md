@@ -336,5 +336,5 @@ existed have it blank, and the queries fall back to the old test for those.
 - **Asset Files cannot be deleted** by the ContentDocument phase.
 - **Aborting a job by hand leaves the bypass raised until the next launch.** `finish()` never
   runs. Each run stores the launcher's bypass values on its audit log; the next launch restores
-  them and closes the aborted run as `Failed` — see
+  them and closes the aborted run as `Aborted` — see
   [`DEPLOYMENT_AND_USAGE.md`](DEPLOYMENT_AND_USAGE.md).

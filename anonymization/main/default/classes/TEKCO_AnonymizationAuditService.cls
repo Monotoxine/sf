@@ -44,8 +44,8 @@ public inherited sharing class TEKCO_AnonymizationAuditService {
                 'Failed', Datetime.now(), combined(errors, chainError), null);
     }
 
-    public static void closeAbandoned(Id auditLogId, String message) {
-        persist(auditLogId, null, null, null, null, 'Failed', Datetime.now(),
+    public static void closeAbandoned(Id auditLogId, String status, String message) {
+        persist(auditLogId, null, null, null, null, status, Datetime.now(),
                 new List<String>{ message }, null);
     }
 
