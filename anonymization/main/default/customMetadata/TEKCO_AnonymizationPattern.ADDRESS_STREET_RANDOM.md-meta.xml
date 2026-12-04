@@ -8,7 +8,7 @@
     </values>
     <values>
         <field>TEKCO_Description__c</field>
-        <value xsi:type="xsd:string">Identify Number and add a random value between 1 and 20</value>
+        <value xsi:type="xsd:string">Replace the first number with a number from 1 to 999 derived from the record Id. The same record always gets the same number</value>
     </values>
     <values>
         <field>TEKCO_ExternalIdField__c</field>

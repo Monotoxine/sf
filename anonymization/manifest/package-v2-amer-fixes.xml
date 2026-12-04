@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- Fixes made after AmerUAT's first v2 run, for an org that already has v2. Everything here is
+     also in package-architecture-v2.xml; deploy it with destructiveChanges-architecture-v2.xml as
+     post-destructive changes and ~-ignore-warnings.
+
+     - SSN_UNIQUE: ANON + the record's 15-character Id. Unique per patient, so a duplicate rule on
+       the SSN does not block it, and never a real number. The two TEKCO SSN configs use it.
+     - ADDRESS_STREET_RANDOM: the street number is replaced by one derived from the record Id, so a
+       second pass or a second run leaves it as it is.
+     - The four Contact configs: no record type, and IsPersonAccount = false, so they cover every
+       Contact but those of person accounts, which the Account configs already cover.
+     - By ID applies the child configs' additional filter when it finds children through a parent.
+     - EMAIL_MESSAGE_DELETE: the EmailMessage is deleted, draft or sent. Case_EmailMessage uses it:
+       updating a draft whose From address is no longer valid in the sandbox is refused.
+     - The destructive removes the Contact_Patient_* configs, whose SSN_SEQUENTIAL would overwrite
+       SSN_UNIQUE, and the SAMCO_PrescriberPreferences_* configs, which name no existing object.
+     (replace ~- with double dashes; XML comments cannot contain them)
+-->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>TEKCO_AnonymizationByIdController</members>
+        <members>TEKCO_AnonymizationController</members>
+        <members>TEKCO_AnonymizationExecuteService</members>
+        <members>TEKCO_AnonymizationExecuteServiceTest</members>
+        <members>TEKCO_AnonymizationFieldBatch</members>
+        <members>TEKCO_AnonymizationGuard</members>
+        <members>TEKCO_AnonymizationPatternService</members>
+        <members>TEKCO_AnonymizationPatternServiceTest</members>
+        <members>TEKCO_AnonymizationPreviewService</members>
+        <members>TEKCO_AnonymizationScopeQueryBuilder</members>
+        <members>TEKCO_AnonymizationScopeQueryBuilderTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>TEKCO_AnonymizationPattern.ADDRESS_STREET_RANDOM</members>
+        <members>TEKCO_AnonymizationPattern.EMAIL_MESSAGE_DELETE</members>
+        <members>TEKCO_AnonymizationPattern.SSN_UNIQUE</members>
+        <members>TEKCO_AnonymizationFieldConfig.Case_EmailMessage</members>
+        <members>TEKCO_AnonymizationFieldConfig.Contact_Email</members>
+        <members>TEKCO_AnonymizationFieldConfig.Contact_FirstName</members>
+        <members>TEKCO_AnonymizationFieldConfig.Contact_LastName</members>
+        <members>TEKCO_AnonymizationFieldConfig.Contact_MailingStreet</members>
+        <members>TEKCO_AnonymizationFieldConfig.IndividualP_ACCCO_SocialSecurityNumber</members>
+        <members>TEKCO_AnonymizationFieldConfig.Patient_ACCCO_SocialSecurityNumber</members>
+        <name>CustomMetadata</name>
+    </types>
+    <version>65.0</version>
+</Package>

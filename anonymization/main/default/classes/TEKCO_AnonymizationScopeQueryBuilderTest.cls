@@ -113,7 +113,7 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
                 new Map<String, TEKCO_AnonymizationPattern__mdt>()
             );
 
-        System.assertEquals(true, selection.hasEmailMessageLorem, 'The lorem pattern is flagged');
+        System.assertEquals(true, selection.hasEmailMessagePattern, 'The lorem pattern is flagged');
         System.assert(selection.fields.contains('Status'),
             'Status decides mask-vs-delete, so it must be read');
     }
@@ -612,5 +612,21 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
 
         System.assertEquals('SELECT Id FROM Account', soql,
             'Un record type absent de l objet ne filtre pas : ' + soql);
+    }
+
+    @isTest
+    static void buildFieldSelection_emailMessageDelete_isFlaggedWithoutStatus() {
+        TEKCO_AnonymizationScopeQueryBuilder.FieldSelection selection =
+            TEKCO_AnonymizationScopeQueryBuilder.buildFieldSelection(
+                'EmailMessage',
+                new List<TEKCO_AnonymizationFieldConfig__mdt>{
+                    config('EmailMessage', 'TextBody', 'EMAIL_MESSAGE_DELETE')
+                },
+                null
+            );
+        System.assertEquals(true, selection.hasEmailMessagePattern, 'The Case brand fallback applies');
+        System.assertEquals(false, selection.fields.contains('Status'), 'Status is only read to tell drafts apart');
+        System.assertEquals('EMAIL_MESSAGE_DELETE',
+            TEKCO_AnonymizationScopeQueryBuilder.emailMessagePatternOf(selection.validConfigs));
     }
 }

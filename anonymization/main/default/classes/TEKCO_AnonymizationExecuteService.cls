@@ -3,7 +3,6 @@
  */
 public inherited sharing class TEKCO_AnonymizationExecuteService {
 
-    private static final String  PATTERN_EMAIL_LOREM = 'EMAIL_MESSAGE_LOREM';
     /** EmailMessage.Status picklist value for Draft. Non-draft messages are deleted, not masked. */
     private static final String  EMAIL_STATUS_DRAFT  = '5';
 
@@ -30,9 +29,9 @@ public inherited sharing class TEKCO_AnonymizationExecuteService {
         for (TEKCO_AnonymizationFieldConfig__mdt fc : fieldConfigs) {
             String patternType = fc.TEKCO_PatternType__c;
 
-            if (patternType == PATTERN_EMAIL_LOREM) {
-                String emailStatus = (String) record.get('Status');
-                if (emailStatus == EMAIL_STATUS_DRAFT) {
+            if (TEKCO_AnonymizationPatternService.isEmailMessagePattern(patternType)) {
+                if (patternType == TEKCO_AnonymizationPatternService.PATTERN_EMAIL_MESSAGE_LOREM
+                        && (String) record.get('Status') == EMAIL_STATUS_DRAFT) {
                     String currentValue;
                     try { currentValue = (String) record.get(fc.TEKCO_FieldApiName__c); }
                     catch (Exception e) { continue; }

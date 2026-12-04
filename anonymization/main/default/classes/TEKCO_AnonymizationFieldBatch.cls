@@ -66,7 +66,7 @@ public without sharing class TEKCO_AnonymizationFieldBatch implements Database.B
                       ctx.recordTypeSelection(),
                       startConfigs,
                       ctx.additionalFilterFor(objectApiName),
-                      selection.hasEmailMessageLorem
+                      selection.hasEmailMessagePattern
                   );
 
             return Database.getQueryLocator(soqlQuery);

@@ -123,7 +123,9 @@ public inherited sharing class TEKCO_AnonymizationGuard {
         if (configs == null || configs.isEmpty()) return warnings;
 
         Set<String> handledElsewhere = new Set<String>{
-            'DELETE_CONTENT_DOCUMENT', 'EMAIL_MESSAGE_LOREM', 'KEEP'
+            'DELETE_CONTENT_DOCUMENT', 'KEEP',
+            TEKCO_AnonymizationPatternService.PATTERN_EMAIL_MESSAGE_LOREM,
+            TEKCO_AnonymizationPatternService.PATTERN_EMAIL_MESSAGE_DELETE
         };
         Map<String, TEKCO_AnonymizationPattern__mdt> active =
             TEKCO_AnonymizationConfigSelector.buildPatternMap();

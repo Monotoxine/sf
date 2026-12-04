@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- What the first version of the anonymization tool installed that version 2 no longer has: the
-     five batch and utility classes merged into the single v2 chain, and three fields v2 dropped.
-     Checked against EmeaUAT, which carries that first version. Deploy it as a POST-destructive
+<!-- What earlier versions of the anonymization tool installed that version 2 no longer has: the
+     five batch and utility classes merged into the single v2 chain, three fields v2 dropped, and
+     seven field configs found in AmerUAT: the Contact_Patient_* rules, which repeat the patient
+     Account rules on the same person and would undo SSN_UNIQUE, and the SAMCO_PrescriberPreferences_*
+     rules, which name an object that does not exist. Deploy it as a POST-destructive
      change with package-architecture-v2.xml:
 
        sf project deploy start ~-manifest anonymization/manifest/package-architecture-v2.xml
@@ -29,6 +31,16 @@
         <members>TEKCO_AnonymizationFieldConfig__mdt.TEKCO_ParentRecordTypeDeveloperName__c</members>
         <members>TEKCO_AnonymizationOrgConfig__mdt.TEKCO_BypassEnabled__c</members>
         <name>CustomField</name>
+    </types>
+    <types>
+        <members>TEKCO_AnonymizationFieldConfig.Contact_Patient_Email</members>
+        <members>TEKCO_AnonymizationFieldConfig.Contact_Patient_FirstName</members>
+        <members>TEKCO_AnonymizationFieldConfig.Contact_Patient_LastName</members>
+        <members>TEKCO_AnonymizationFieldConfig.Contact_Patient_MailingStreet</members>
+        <members>TEKCO_AnonymizationFieldConfig.Contact_Patient_SocialSecurityNumber</members>
+        <members>TEKCO_AnonymizationFieldConfig.SAMCO_PrescriberPreferences_Email</members>
+        <members>TEKCO_AnonymizationFieldConfig.SAMCO_PrescriberPreferences_Mobile</members>
+        <name>CustomMetadata</name>
     </types>
     <version>65.0</version>
 </Package>

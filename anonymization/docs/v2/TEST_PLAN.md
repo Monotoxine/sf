@@ -170,13 +170,12 @@ run that still reports `Success`.
 **Intent**: `TEKCO_AdditionalFilter__c` is the one string that reaches dynamic SOQL without
 validation. Malformed, it used to fail hours into a run.
 
-**Steps**: set `TEKCO_AdditionalFilter__c` to `CreatedDate >>> TODAY` on
-`Contact_Patient_Email` — whose filter is shared by five configs. Check Configuration.
+**Steps**: set `TEKCO_AdditionalFilter__c` to `CreatedDate >>> TODAY` on the four `Contact_*`
+configs, which share one filter (`IsPersonAccount = false`). Check Configuration.
 
 **Expected**: **one** warning, naming the **configuration records** and not just the object —
-*"the additional filter of Contact Patient Email, Contact Patient FirstName, Contact Patient
-LastName (+2) is not a valid condition on Contact…"*. The object alone would not say which of
-the five to open in Setup. Undo.
+*"the additional filter of Contact Email, Contact FirstName, Contact LastName (+1) is not a valid
+condition on Contact…"*. The object alone would not say which of the four to open in Setup. Undo.
 
 ## C6 — `KEEP` is *not* reported
 
@@ -186,8 +185,8 @@ transformation runs. Flagging it would cry wolf on the very first check.
 **Steps**: with the standard TEKCO configuration in place (six Account configs use `KEEP`), click
 **Check Configuration**.
 
-**Expected**: nothing about `KEEP`. Same for `DELETE_CONTENT_DOCUMENT` and `EMAIL_MESSAGE_LOREM`,
-both handled by their own phase.
+**Expected**: nothing about `KEEP`. Same for `DELETE_CONTENT_DOCUMENT`, `EMAIL_MESSAGE_LOREM` and
+`EMAIL_MESSAGE_DELETE`, each handled by its own phase.
 
 ---
 
@@ -340,9 +339,9 @@ sample stops being a safeguard.
 **Steps**: sample an object and screenshot the `After` column. Launch a run over the same scope.
 When it finishes, query the same records.
 
-**Expected**: the stored values equal the `After` column, field for field — except for
-`ADDRESS_STREET_RANDOM`, which shifts the street number by a fresh random offset each time and
-will differ in the number while matching in shape.
+**Expected**: the stored values equal the `After` column, field for field, street numbers
+included: `ADDRESS_STREET_RANDOM` derives the number from the record Id, so the sample and the run
+compute the same one.
 
 > The sample used to pick the **first** additional filter it found on the object while the run
 > combined them all, so on `Address` it described a scope the run did not have. Both now call the
@@ -505,11 +504,9 @@ File and history deletions have their own counters and are not folded into Proce
 
 **Steps**: launch the identical scope a second time.
 
-**Expected**: `Success` with **Processed = 0**, or close to it. A field is only written when the
-anonymized value differs from the current one.
-
-**Exception**: `ADDRESS_STREET_RANDOM` shifts the number again on every run, so objects carrying
-it report a non-zero count. Expected, and worth knowing before it surprises you.
+**Expected**: `Success` with **Processed = 0**. A field is only written when the anonymized value
+differs from the current one, and every pattern, `ADDRESS_STREET_RANDOM` and `SSN_UNIQUE` included,
+computes the same value on a second run.
 
 ## G5 — The audit log is complete
 
@@ -543,11 +540,12 @@ WHERE ACCCO_RelatedAccount__r.RecordType.DeveloperName IN ('ACCCO_IndividualPers
 
 Run with both `Address` rules ticked. Re-query.
 
-**Expected**: **both** street numbers have shifted. If one is untouched, the `OR` did not reach
+**Expected**: **both** street numbers have changed. If one is untouched, the `OR` did not reach
 it — compare the two rows' **Scope** values against the record's parent record type.
 
-> `ADDRESS_STREET_RANDOM` shifts by a random 1–20, so compare that the number *changed*, not what
-> it became.
+> `ADDRESS_STREET_RANDOM` replaces the number with one from 1 to 999 derived from the record Id.
+> A street that already holds that number stays as it is, so compare against the number before the
+> run.
 
 ## G8 — Coverage is respected per population
 
@@ -600,14 +598,14 @@ one poll interval of the run ending.
 
 ## G11 — Draft and sent emails on a Case
 
-**Intent**: `EMAIL_MESSAGE_LOREM` masks a draft email and deletes a sent one. No unit test
-covers it: it needs a Case with real EmailMessages.
+**Intent**: `Case_EmailMessage` uses `EMAIL_MESSAGE_DELETE`: it deletes drafts and sent emails
+alike, so a draft whose From address is no longer valid in the sandbox cannot fail the update.
 
 **Steps**: on a Case inside the run's scope, create two EmailMessages — one with Status `Draft`,
 one sent. Note their Ids. Run the `Case_EmailMessage` config.
 
-**Expected**: the draft still exists and its `TextBody` is the lorem ipsum text. The sent email
-is deleted. The counters include both.
+**Expected**: both emails are deleted, and the run reports no *"invalid From email address"*
+error. The counters include both.
 
 ---
 

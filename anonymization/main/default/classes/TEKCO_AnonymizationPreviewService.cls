@@ -3,7 +3,6 @@ public without sharing class TEKCO_AnonymizationPreviewService {
     public static final Integer MAX_SAMPLE_SIZE = 20;
     private static final Integer DEFAULT_SAMPLE_SIZE = 1;
     private static final Integer MAX_VALUE_LENGTH = 120;
-    private static final String  PATTERN_EMAIL_LOREM = 'EMAIL_MESSAGE_LOREM';
 
     public class PreviewRowDTO {
         @AuraEnabled public String  recordId;
@@ -37,7 +36,7 @@ public without sharing class TEKCO_AnonymizationPreviewService {
 
         List<String> conditions = new List<String>();
         conditions.add(TEKCO_AnonymizationScopeQueryBuilder.brandCondition(
-            safeObject, selectedBrands, TEKCO_AnonymizationScopeQueryBuilder.hasEmailMessageLorem(configs)
+            safeObject, selectedBrands, TEKCO_AnonymizationScopeQueryBuilder.emailMessagePatternOf(configs) != null
         ));
         conditions.add(TEKCO_AnonymizationScopeQueryBuilder.recordTypeCondition(
             safeObject, selectedRecordTypes, configs
@@ -144,7 +143,9 @@ public without sharing class TEKCO_AnonymizationPreviewService {
 
             if (outcome.toDelete) {
                 result.recordsToDelete++;
-                result.rows.add(deletionRow(record.Id));
+                result.rows.add(deletionRow(
+                    record.Id, TEKCO_AnonymizationScopeQueryBuilder.emailMessagePatternOf(selection.validConfigs)
+                ));
                 continue;
             }
             if (!outcome.modified) {
@@ -166,11 +167,11 @@ public without sharing class TEKCO_AnonymizationPreviewService {
         return result;
     }
 
-    private static PreviewRowDTO deletionRow(Id recordId) {
+    private static PreviewRowDTO deletionRow(Id recordId, String patternType) {
         PreviewRowDTO row = new PreviewRowDTO();
         row.recordId     = String.valueOf(recordId);
         row.fieldApiName = '(whole record)';
-        row.patternType  = PATTERN_EMAIL_LOREM;
+        row.patternType  = patternType;
         row.beforeValue  = '(record exists)';
         row.afterValue   = '(record deleted)';
         return row;

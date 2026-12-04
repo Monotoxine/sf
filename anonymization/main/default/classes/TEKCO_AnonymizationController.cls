@@ -269,7 +269,7 @@ public with sharing class TEKCO_AnonymizationController {
                 List<String> conditions = new List<String>();
                 String brandCondition = TEKCO_AnonymizationScopeQueryBuilder.brandCondition(
                     objectApiName, selectedBrands,
-                    TEKCO_AnonymizationScopeQueryBuilder.hasEmailMessageLorem(configsByObject.get(objectApiName))
+                    TEKCO_AnonymizationScopeQueryBuilder.emailMessagePatternOf(configsByObject.get(objectApiName)) != null
                 );
                 if (brandCondition != null) {
                     conditions.add(brandCondition);

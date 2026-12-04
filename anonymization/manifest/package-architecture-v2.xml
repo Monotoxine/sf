@@ -3,7 +3,7 @@
 
      WHAT IT DEPLOYS: every piece of anonymization metadata for a TEKCO org. Apex, the LWC, the
      four objects and all 37 of their fields, the four layouts, the tab, the permission set, the
-     custom permission, the 14 shared pattern records, the org config record, and the 76
+     custom permission, the 16 shared pattern records, the org config record, and the 76
      TEKCO_AnonymizationFieldConfig records (Portugal's ALH_* configs are not included).
 
      THE FIELD CONFIGS: the set retrieved from EmeaUAT, one rule per record type, plus Location_Name,
@@ -148,6 +148,7 @@
         <members>TEKCO_AnonymizationPattern.CLEAR</members>
         <members>TEKCO_AnonymizationPattern.DELETE_CONTENT_DOCUMENT</members>
         <members>TEKCO_AnonymizationPattern.EMAIL_MESSAGE_LOREM</members>
+        <members>TEKCO_AnonymizationPattern.EMAIL_MESSAGE_DELETE</members>
         <members>TEKCO_AnonymizationPattern.EMAIL_PLUS_EXTERNALID</members>
         <members>TEKCO_AnonymizationPattern.EMAIL_PLUS_EXTERNALID_SUBDOMAIN</members>
         <members>TEKCO_AnonymizationPattern.EMAIL_PLUS_SFID</members>
@@ -157,6 +158,7 @@
         <members>TEKCO_AnonymizationPattern.NAME_FIRST_LETTER_SFID</members>
         <members>TEKCO_AnonymizationPattern.PHONE_MASK</members>
         <members>TEKCO_AnonymizationPattern.SSN_SEQUENTIAL</members>
+        <members>TEKCO_AnonymizationPattern.SSN_UNIQUE</members>
         <members>TEKCO_AnonymizationPattern.ZERO_MASK</members>
         <members>TEKCO_AnonymizationFieldConfig.AHA_ACCCO_Email</members>
         <members>TEKCO_AnonymizationFieldConfig.AHA_Phone</members>

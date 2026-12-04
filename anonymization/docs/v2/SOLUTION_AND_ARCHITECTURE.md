@@ -215,9 +215,10 @@ Fourteen pattern records, plus `KEEP`.
 | `EMAIL_PLUS_SFID_SUBDOMAIN` | idem, suffixed with `country.sandbox` |
 | `PHONE_MASK` | Digits masked past the fourth character |
 | `SSN_SEQUENTIAL` | Sequential digits, cycling 1–9, to the source length |
-| `ADDRESS_STREET_RANDOM` | Street number shifted by 1–20 |
+| `ADDRESS_STREET_RANDOM` | First number replaced by 1–999, derived from the record Id |
 | `LOREM_IPSUM`, `CLEAR`, `ZERO_MASK` | Regex replacements |
 | `EMAIL_MESSAGE_LOREM` | Draft e-mail → lorem text; non-draft → record deleted |
+| `EMAIL_MESSAGE_DELETE` | E-mail deleted, draft or sent |
 | `DELETE_CONTENT_DOCUMENT` | Handled by the ContentDocument phase, not a field transformation |
 | `KEEP` | Explicit no-op. Needs no pattern record. |
 
@@ -228,8 +229,8 @@ falls back to the record's own value: the pattern appends rather than replaces, 
 run yields `base+ID+ID@…`, and eventually the field length is exceeded and the DML fails.
 The configuration check warns about this.
 
-**`ADDRESS_STREET_RANDOM` is not idempotent.** Each run shifts the number again. Harmless,
-but a record anonymized three times has drifted three times.
+**Every pattern is idempotent.** `ADDRESS_STREET_RANDOM` and `SSN_UNIQUE` derive their value
+from the record Id, so a second run computes the same value and writes nothing.
 
 ---
 

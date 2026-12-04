@@ -1,6 +1,5 @@
 public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
 
-    private static final String PATTERN_EMAIL_LOREM   = 'EMAIL_MESSAGE_LOREM';
     private static final String PATTERN_DELETE_CD     = 'DELETE_CONTENT_DOCUMENT';
     private static final String PATTERN_NAME_FIRST    = 'NAME_FIRST_LETTER';
     private static final String PATTERN_NAME_FIRST_SF = 'NAME_FIRST_LETTER_SFID';
@@ -11,7 +10,7 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
         public List<TEKCO_AnonymizationFieldConfig__mdt> validConfigs =
             new List<TEKCO_AnonymizationFieldConfig__mdt>();
         public Boolean      needsRecordTypeId    = false;
-        public Boolean      hasEmailMessageLorem = false;
+        public Boolean      hasEmailMessagePattern = false;
         public List<String> errors               = new List<String>();
     }
 
@@ -45,8 +44,10 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
             if (String.isNotBlank(fc.DeveloperName)) selection.validConfigDevNames.add(fc.DeveloperName);
             if (String.isNotBlank(fieldApiName))     selection.fields.add(fieldApiName);
 
-            if (patternType == PATTERN_EMAIL_LOREM) {
-                selection.hasEmailMessageLorem = true;
+            if (TEKCO_AnonymizationPatternService.isEmailMessagePattern(patternType)) {
+                selection.hasEmailMessagePattern = true;
+            }
+            if (patternType == TEKCO_AnonymizationPatternService.PATTERN_EMAIL_MESSAGE_LOREM) {
                 selection.fields.add('Status');
             }
 
@@ -99,10 +100,10 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
         List<String> selectedRecordTypes,
         List<TEKCO_AnonymizationFieldConfig__mdt> configs,
         String additionalFilter,
-        Boolean hasEmailMessageLorem
+        Boolean hasEmailMessagePattern
     ) {
         List<String> conditions = new List<String>();
-        conditions.add(brandCondition(objectApiName, selectedBrands, hasEmailMessageLorem));
+        conditions.add(brandCondition(objectApiName, selectedBrands, hasEmailMessagePattern));
         conditions.add(recordTypeCondition(objectApiName, selectedRecordTypes, configs));
         conditions.add(additionalFilter);
 
@@ -111,14 +112,14 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
 
     /** The brand condition of a run; an EmailMessage without one falls back on its Case. */
     public static String brandCondition(
-        String objectApiName, List<String> selectedBrands, Boolean hasEmailMessageLorem
+        String objectApiName, List<String> selectedBrands, Boolean hasEmailMessagePattern
     ) {
         if (selectedBrands == null || selectedBrands.isEmpty()) return null;
         String condition = TEKCO_AnonymizationOrgConfigService.buildBrandCondition(
             objectApiName, selectedBrands
         );
         if (condition != null) return condition;
-        if (hasEmailMessageLorem == true
+        if (hasEmailMessagePattern == true
                 && TEKCO_AnonymizationOrgConfigService.hasField('Case', 'TEKCO_Brand__c')) {
             return 'Parent.TEKCO_Brand__c IN ('
                 + TEKCO_AnonymizationOrgConfigService.toInClause(selectedBrands) + ')';
@@ -126,15 +127,15 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
         return null;
     }
 
-    public static Boolean hasEmailMessageLorem(List<TEKCO_AnonymizationFieldConfig__mdt> configs) {
-        if (configs == null) return false;
+    public static String emailMessagePatternOf(List<TEKCO_AnonymizationFieldConfig__mdt> configs) {
+        if (configs == null) return null;
         for (TEKCO_AnonymizationFieldConfig__mdt config : configs) {
-            if (config.TEKCO_PatternType__c == PATTERN_EMAIL_MESSAGE_LOREM) return true;
+            if (TEKCO_AnonymizationPatternService.isEmailMessagePattern(config.TEKCO_PatternType__c)) {
+                return config.TEKCO_PatternType__c;
+            }
         }
-        return false;
+        return null;
     }
-
-    private static final String PATTERN_EMAIL_MESSAGE_LOREM = 'EMAIL_MESSAGE_LOREM';
 
     public static String recordTypeCondition(
         String objectApiName,

@@ -10,11 +10,13 @@
  *   EMAIL_PLUS_SFID                 - base+SalesforceId@domain
  *   EMAIL_PLUS_SFID_SUBDOMAIN       - base+SalesforceId@domain.country.sandbox
  *   SSN_SEQUENTIAL                  - Sequential digits to configured length
- *   ADDRESS_STREET_RANDOM           - Street number + random 1-20
+ *   SSN_UNIQUE                      - ANON + 15-character Salesforce Id: unique, never a real number
+ *   ADDRESS_STREET_RANDOM           - First number replaced by 1-999, derived from the record Id
  *   KEEP                            - No-op: field value is left unchanged
  *   REGEX                           - Configurable find/replace via TEKCO_RegexFind__c / TEKCO_RegexReplace__c
  *   DELETE_CONTENT_DOCUMENT         - Handled by dedicated batch (Phase 2)
  *   EMAIL_MESSAGE_LOREM             - Draft → lorem ipsum on the field; non-Draft → record deleted (handled in batch)
+ *   EMAIL_MESSAGE_DELETE            - Record deleted, whatever its status (handled in batch)
  */
 public inherited sharing class TEKCO_AnonymizationPatternService {
 
@@ -22,8 +24,17 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
         'Lorem ipsum dolor sit amet, consectetur adipiscing elit. ' +
         'Morbi diam diam, vestibulum non aliquam in, dictum quis eros.';
 
-    private static final Integer ADDRESS_RANDOM_MAX    = 20;
+    private static final Integer ADDRESS_NUMBER_MAX    = 999;
     private static final Integer SSN_DEFAULT_LENGTH    = 15;
+    public static final String   SSN_UNIQUE_PREFIX     = 'ANON';
+
+    public static final String PATTERN_EMAIL_MESSAGE_LOREM  = 'EMAIL_MESSAGE_LOREM';
+    public static final String PATTERN_EMAIL_MESSAGE_DELETE = 'EMAIL_MESSAGE_DELETE';
+
+    /** True for the patterns that act on a whole EmailMessage rather than on one field. */
+    public static Boolean isEmailMessagePattern(String patternType) {
+        return patternType == PATTERN_EMAIL_MESSAGE_LOREM || patternType == PATTERN_EMAIL_MESSAGE_DELETE;
+    }
 
     private static final System.Pattern EXTERNAL_ID_FORMAT =
         System.Pattern.compile('^[a-zA-Z0-9_\\-]+$');
@@ -92,8 +103,11 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
             when 'SSN_SEQUENTIAL' {
                 return applySsnSequential(currentValue, pattern);
             }
+            when 'SSN_UNIQUE' {
+                return applySsnUnique(currentValue, record);
+            }
             when 'ADDRESS_STREET_RANDOM' {
-                return applyAddressStreetRandom(currentValue);
+                return applyAddressStreetNumber(currentValue, record);
             }
             when 'KEEP' {
                 return currentValue;
@@ -101,7 +115,7 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
             when 'DELETE_CONTENT_DOCUMENT' {
                 return null; // handled by TEKCO_ContentDocumentBatch
             }
-            when 'EMAIL_MESSAGE_LOREM' {
+            when 'EMAIL_MESSAGE_LOREM', 'EMAIL_MESSAGE_DELETE' {
                 return null; // handled by TEKCO_AnonymizationFieldBatch
             }
             when else {
@@ -210,6 +224,13 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
         return result;
     }
 
+    /** SSN_UNIQUE: ANON + the record's 15-character Id; the value is unchanged without an Id. */
+    private static String applySsnUnique(String currentValue, SObject record) {
+        String recordId = getSalesforceId(record);
+        if (String.isBlank(recordId)) return currentValue;
+        return SSN_UNIQUE_PREFIX + recordId.left(15);
+    }
+
     /** REGEX: configurable find/replace; the value is unchanged if the regex is invalid. */
     private static String applyRegex(String currentValue, TEKCO_AnonymizationPattern__mdt pattern) {
         String replacement = pattern.TEKCO_RegexReplace__c != null ? pattern.TEKCO_RegexReplace__c : '';
@@ -226,20 +247,15 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
         }
     }
 
-    /** ADDRESS_STREET_RANDOM: adds 1 to 20 to the first number in the value. */
-    private static String applyAddressStreetRandom(String currentValue) {
-        if (String.isBlank(currentValue)) return currentValue;
+    /** ADDRESS_STREET_RANDOM: replaces the first number with 1-999 derived from the record Id. */
+    private static String applyAddressStreetNumber(String currentValue, SObject record) {
+        String recordId = getSalesforceId(record);
+        if (String.isBlank(currentValue) || String.isBlank(recordId)) return currentValue;
         Matcher numMatcher = LEADING_NUMBER.matcher(currentValue);
         if (!numMatcher.find()) return currentValue;
-        Integer streetNumber;
-        try {
-            streetNumber = Integer.valueOf(numMatcher.group(1));
-        } catch (Exception e) {
-            return currentValue;
-        }
-        Integer randomOffset = Integer.valueOf(Math.random() * ADDRESS_RANDOM_MAX) + 1;
+        Integer streetNumber = Math.abs(Math.mod(recordId.left(15).hashCode(), ADDRESS_NUMBER_MAX)) + 1;
         return currentValue.substring(0, numMatcher.start())
-            + String.valueOf(streetNumber + randomOffset)
+            + String.valueOf(streetNumber)
             + currentValue.substring(numMatcher.end());
     }
 

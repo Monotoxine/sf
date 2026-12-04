@@ -4,7 +4,7 @@
     <protected>false</protected>
     <values>
         <field>TEKCO_AdditionalFilter__c</field>
-        <value xsi:nil="true"/>
+        <value xsi:type="xsd:string">IsPersonAccount = false</value>
     </values>
     <values>
         <field>TEKCO_DeleteHistory__c</field>
@@ -36,6 +36,6 @@
     </values>
     <values>
         <field>TEKCO_RecordTypeDeveloperName__c</field>
-        <value xsi:type="xsd:string">CTCCO_StandardContact</value>
+        <value xsi:nil="true"/>
     </values>
 </CustomMetadata>

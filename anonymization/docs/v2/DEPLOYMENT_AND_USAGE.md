@@ -87,10 +87,16 @@ no longer has: the five classes merged into the single v2 chain (`TEKCO_Anonymiz
 `TEKCO_AnonymizationByIdBatch`, `TEKCO_ContentDocumentByIdBatch`, `TEKCO_FieldHistoryByIdBatch`,
 `TEKCO_AnonymizationBatchUtils`) and three dropped fields (`TEKCO_FieldsAnonymized__c`,
 `TEKCO_ParentRecordTypeDeveloperName__c`, `TEKCO_BypassEnabled__c`). It was checked against EmeaUAT,
-which carries that first version. The first version's field configs and patterns all exist in
-version 2 under the same names, so the package overwrites them and none is deleted. The
-`Run_Team_Tools` app is left alone: the first version only added its tab to it. Deploy it with the
-package, in one deployment:
+which carries that first version. It also removes seven field configs found in AmerUAT:
+- the five `Contact_Patient_*` rules (Email, FirstName, LastName, MailingStreet,
+  SocialSecurityNumber), which repeat the patient Account rules on the same person, and whose
+  `SSN_SEQUENTIAL` would overwrite `SSN_UNIQUE`;
+- `SAMCO_PrescriberPreferences_Email` and `_Mobile`, which name an object that does not exist
+  (`SAMCO_PrescriberPreference_Email` and `_Mobile` replace them).
+
+The first version's other field configs and patterns all exist in version 2 under the same names,
+so the package overwrites them. The `Run_Team_Tools` app is left alone: the first version only
+added its tab to it. Deploy it with the package, in one deployment:
 
 ```bash
 sf project deploy start \
@@ -109,6 +115,31 @@ Drop `--dry-run` once it passes.
 
 > **Check that no run is in flight first** (see the query at the top of the manifest): redeploying
 > a class a chained run points at kills that run.
+
+---
+
+### 2.3 An org already on v2: the AmerUAT fixes only
+
+`package-v2-amer-fixes.xml` holds what changed after AmerUAT's first v2 run, so an org that already
+has v2 needs only that, not the whole package. Every component in it is also in
+`package-architecture-v2.xml`.
+
+| Change | What it fixes |
+|---|---|
+| `SSN_UNIQUE` pattern, used by the patient and individual SSN configs | `SSN_SEQUENTIAL` gave every patient the same SSN, so a duplicate rule on the SSN blocked the update |
+| `ADDRESS_STREET_RANDOM` derives the street number from the record Id | the number moved on every pass and every run |
+| The four `Contact_*` configs: no record type, `IsPersonAccount = false` | person-account Contacts were anonymized twice, once through their Account |
+| By ID applies the child configs' additional filter | By ID picked up person-account Contacts despite that filter |
+| `EMAIL_MESSAGE_DELETE` pattern, used by `Case_EmailMessage` | updating a draft whose From address is no longer valid in the sandbox is refused |
+
+Deploy it with the destructive manifest, which removes the `Contact_Patient_*` and
+`SAMCO_PrescriberPreferences_*` configs:
+
+```bash
+sf project deploy start     --manifest anonymization/manifest/package-v2-amer-fixes.xml     --post-destructive-changes anonymization/manifest/destructiveChanges-architecture-v2.xml     --ignore-warnings --test-level NoTestRun --target-org <alias>
+```
+
+Components of the destructive manifest the org does not have are skipped.
 
 ---
 
@@ -271,7 +302,7 @@ Use **Filter by field** and **Record Type** to narrow a long list.
 | **Field** | API name of the field. |
 | **Pattern** | Algorithm applied. |
 | **Record Type** | Record Types this rule covers — a **list** when it covers several, e.g. `ACCCO_IndividualPerson, ACCCO_Patient`. Empty = every record type. |
-| **Scope** | The rule's `TEKCO_AdditionalFilter__c`, when it has one — the extra condition restricting it to part of the object. *By Criteria only*: a By ID run names its records explicitly and applies no filter, so the By ID table shows **Rule** but no **Scope**. |
+| **Scope** | The rule's `TEKCO_AdditionalFilter__c`, when it has one — the extra condition restricting it to part of the object. In By ID, it applies to the children found through a parent, not to the IDs you paste, so the By ID table shows **Rule** but no **Scope**. |
 | **Del. History** | Checked = the field's change history is deleted after anonymization. Uncheck for this run only. |
 | **Description** | Functional description carried by the pattern record. |
 
@@ -393,8 +424,8 @@ tooling — runs with all automation bypassed. Nothing warns you, and it persist
 4. Confirm by editing a record that should fire a trigger, and check that it does.
 
 **Preferred alternative:** let the chain finish. Anonymization is idempotent for every pattern
-but `ADDRESS_STREET_RANDOM` — a field is only written when the anonymized value differs from
-the current one — so a run that completes with errors is safe, and re-launching afterwards
+— a field is only written when the anonymized value differs from the current one — so a run
+that completes with errors is safe, and re-launching afterwards
 processes only what remains. Abort only when you genuinely must stop now, and clear the flags
 straight afterwards.
 
@@ -455,12 +486,14 @@ Behaviour is driven entirely by Custom Metadata, from **Setup → Custom Metadat
 | `EMAIL_PLUS_SFID` | `base+recordId@domain`. |
 | `EMAIL_PLUS_SFID_SUBDOMAIN` | Idem, with the sandbox subdomain appended. |
 | `PHONE_MASK` | Keeps the first 4 characters, zeroes the rest. |
-| `SSN_SEQUENTIAL` | Sequential digits of the same length as the source. |
-| `ADDRESS_STREET_RANDOM` | Finds the first number and shifts it by 1–20. |
+| `SSN_SEQUENTIAL` | Sequential digits of the same length as the source. Every record gets the same value, so a duplicate rule on the SSN blocks it. |
+| `SSN_UNIQUE` | `ANON` + the record's 15-character Id, e.g. `ANON001G500001WaVK9` (19 characters). Unique per record, the same on every run, and never a real number in any country. The TEKCO patient and individual SSN rules use it. |
+| `ADDRESS_STREET_RANDOM` | Replaces the first number with one from 1 to 999 derived from the record's Id, e.g. `12 rue de la Paix` → `347 rue de la Paix`. The same record always gets the same number. |
 | `LOREM_IPSUM` | Replaces the whole value with Lorem Ipsum. |
 | `CLEAR` | Empties the field. |
 | `ZERO_MASK` | Regex-driven masking. |
 | `EMAIL_MESSAGE_LOREM` | EmailMessage: on a Draft, the configured field (`TextBody`) gets Lorem Ipsum; a non-Draft record is deleted. See the limits in section 15. |
+| `EMAIL_MESSAGE_DELETE` | EmailMessage: the record is deleted, draft or sent. `Case_EmailMessage` uses it: updating a draft is refused (*"… is an invalid From email address"*) when its From address no longer matches a user or an org-wide address, which is the case in a refreshed sandbox, where every user e-mail ends in `.invalid`. |
 | `DELETE_CONTENT_DOCUMENT` | Deletes the record's files. Handled by the file phase; no field change. |
 | `KEEP` | Explicit no-op. Needs no pattern record. |
 
@@ -489,9 +522,8 @@ falls back to the record's *current* value: the pattern then appends instead of 
 second run yields `base+ID+ID@…`, a third adds another, and eventually the field length is
 exceeded and the DML fails. *Check Configuration* warns about this.
 
-**`ADDRESS_STREET_RANDOM` is not idempotent.** Each run shifts the street number again.
-Harmless, but a record anonymized three times has drifted three times. Every other pattern is
-idempotent, which is what makes re-launching after a failure safe.
+Every pattern is idempotent: a second run computes the same values and writes nothing, which is
+what makes re-launching after a failure safe.
 
 ### 13.3 Field rules — `TEKCO_AnonymizationFieldConfig__mdt`
 
@@ -521,9 +553,11 @@ run, because a record carries its own `RecordTypeId` — which is why one rule c
 to the right records.
 
 **The additional filter** says *which subset*, for the objects where the record type does not
-discriminate. Every `Contact` shares one record type, so only
-`Account.RecordType.DeveloperName = 'ACCCO_Patient'` isolates the contacts of patients. Same for
-`Address`, whose populations are told apart by their parent account.
+discriminate. The four `Contact_*` rules carry `IsPersonAccount = false`: they cover every Contact
+whatever its record type, except those of person accounts, whose fields the patient and individual
+Account rules already anonymize. Without it, a patient's name, e-mail and street would be
+processed twice, once through the Account and once through its Contact. Same for `Address`,
+whose populations are told apart by their parent account.
 
 The trade-off to know: a filter is **not** re-checkable per record — it usually walks a
 relationship, and Apex only sees the record itself. So if one object carried two different
@@ -611,7 +645,9 @@ Resolves the full scope without starting anything:
 1. Parses and groups the values by SObject type.
 2. Validates each type against the active configuration.
 3. Resolves children: for each parent, queries the objects linked through
-   `TEKCO_ParentObjectApiName__c` / `TEKCO_ParentLookupFieldApiName__c`.
+   `TEKCO_ParentObjectApiName__c` / `TEKCO_ParentLookupFieldApiName__c`, with the child rules'
+   `TEKCO_AdditionalFilter__c`, as By Criteria does. The Contacts of person accounts are not
+   picked up by the Contact rules, for instance: the Account rules already cover them.
 
 | Section | Content |
 |---|---|
@@ -649,8 +685,8 @@ the By Criteria tab — it is the same launch path.
 
 The step plan lives only in the serialized batch state. If the job dies — storage limit, a
 deployment mid-run, a platform incident — the remaining plan goes with it and the run must be
-restarted from the beginning. Restarting is safe: every pattern but `ADDRESS_STREET_RANDOM` is
-idempotent, and only records that still differ are written.
+restarted from the beginning. Restarting is safe: every pattern is idempotent, and only records
+that still differ are written.
 
 ### Failed records are not individually traceable past 200 errors
 
@@ -674,14 +710,16 @@ Starting from another object needs two changes: child rules naming that parent (
 the first one. Until then, a rule with a second parent on an already-configured child is ignored
 in By ID, and nothing reports it.
 
-### Emails: what `EMAIL_MESSAGE_LOREM` leaves behind
+### Emails: what the EmailMessage patterns leave behind
 
-- **A sent email's attachments stay.** The email is deleted in the field phase. Its
-  ContentDocumentLinks go with it, but the files themselves stay in their owner's Files, with
-  their content, linked to no record. The file phase runs later and no longer finds them.
-- **A draft keeps everything but the configured field.** Only `TextBody`, the field
-  `Case_EmailMessage` names, is masked. `HtmlBody`, `Subject` and the addresses
-  (`FromAddress`, `ToAddress`, `CcAddress`, `BccAddress`) keep their values.
+- **A deleted email's attachments stay.** `Case_EmailMessage` uses `EMAIL_MESSAGE_DELETE`, which
+  deletes every email in scope, drafts included, in the field phase. Their ContentDocumentLinks go
+  with them, but the files themselves stay in their owner's Files, with their content, linked to
+  no record. The file phase runs later and no longer finds them.
+- **With `EMAIL_MESSAGE_LOREM`, a draft keeps everything but the configured field.** Only that
+  field is masked; `HtmlBody`, `Subject` and the addresses keep their values. A draft whose From
+  address is no longer valid in the sandbox cannot be updated at all, which is why
+  `Case_EmailMessage` now deletes them instead.
 
 Both are accepted as they are for now.
 
@@ -705,11 +743,10 @@ than failing. Re-launching processes what was left.
 
 `finish()` never runs, so nothing restores it. Manual recovery in section 11.
 
-### `ADDRESS_STREET_RANDOM` on a value with no usable street number
+### `ADDRESS_STREET_RANDOM` on a value with no number
 
-If the field holds only a very large number — a phone number stored in an address field, say —
-the pattern returns the value unchanged rather than erroring. It is recorded as a record with no
-modification.
+A street value with no digit at all is left unchanged and recorded as a record with no
+modification. Any other value has its first number replaced, whatever its size.
 
 ---
 

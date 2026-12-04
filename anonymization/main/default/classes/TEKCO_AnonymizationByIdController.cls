@@ -58,7 +58,7 @@ public with sharing class TEKCO_AnonymizationByIdController {
             List<Id> parentIds = directIdsByObject.get(rel.parentObjectApiName);
             if (parentIds == null || parentIds.isEmpty()) continue;
 
-            List<Id> childIds = resolveChildIds(childObj, rel.parentLookupField, parentIds);
+            List<Id> childIds = resolveChildIds(childObj, rel, parentIds, null);
             if (!childIds.isEmpty()) {
                 ObjectScopeDTO dto  = new ObjectScopeDTO();
                 dto.objectApiName   = childObj;
@@ -154,7 +154,7 @@ public with sharing class TEKCO_AnonymizationByIdController {
             ChildRelationInfo rel = childRelByObject.get(childObj);
             List<Id> parentIds = directIdsByObject.get(rel.parentObjectApiName);
             if (parentIds == null || parentIds.isEmpty()) continue;
-            List<Id> childIds = resolveChildIds(childObj, rel.parentLookupField, parentIds);
+            List<Id> childIds = resolveChildIds(childObj, rel, parentIds, null);
             if (!childIds.isEmpty()) {
                 if (!allIdsByObject.containsKey(childObj)) allIdsByObject.put(childObj, new List<Id>());
                 allIdsByObject.get(childObj).addAll(childIds);
@@ -331,7 +331,8 @@ public with sharing class TEKCO_AnonymizationByIdController {
         return [
             SELECT TEKCO_ObjectApiName__c, TEKCO_FieldApiName__c, TEKCO_PatternType__c,
                    TEKCO_IsActive__c, TEKCO_RecordTypeDeveloperName__c, TEKCO_DeleteHistory__c,
-                   TEKCO_ParentObjectApiName__c, TEKCO_ParentLookupFieldApiName__c
+                   TEKCO_ParentObjectApiName__c, TEKCO_ParentLookupFieldApiName__c,
+                   TEKCO_AdditionalFilter__c
             FROM TEKCO_AnonymizationFieldConfig__mdt
             WHERE TEKCO_IsActive__c = true
               AND TEKCO_ObjectApiName__c != null
@@ -351,6 +352,15 @@ public with sharing class TEKCO_AnonymizationByIdController {
     private static Map<String, ChildRelationInfo> buildChildRelationMap(
         List<TEKCO_AnonymizationFieldConfig__mdt> configs
     ) {
+        Map<String, List<TEKCO_AnonymizationFieldConfig__mdt>> configsByObject =
+            new Map<String, List<TEKCO_AnonymizationFieldConfig__mdt>>();
+        for (TEKCO_AnonymizationFieldConfig__mdt fc : configs) {
+            if (!configsByObject.containsKey(fc.TEKCO_ObjectApiName__c)) {
+                configsByObject.put(fc.TEKCO_ObjectApiName__c, new List<TEKCO_AnonymizationFieldConfig__mdt>());
+            }
+            configsByObject.get(fc.TEKCO_ObjectApiName__c).add(fc);
+        }
+
         Map<String, ChildRelationInfo> result = new Map<String, ChildRelationInfo>();
         for (TEKCO_AnonymizationFieldConfig__mdt fc : configs) {
             if (String.isBlank(fc.TEKCO_ParentObjectApiName__c)
@@ -360,19 +370,16 @@ public with sharing class TEKCO_AnonymizationByIdController {
             ChildRelationInfo rel  = new ChildRelationInfo();
             rel.parentObjectApiName = fc.TEKCO_ParentObjectApiName__c;
             rel.parentLookupField   = fc.TEKCO_ParentLookupFieldApiName__c;
+            rel.additionalFilter    = TEKCO_AnonymizationScopeQueryBuilder.combineAdditionalFilters(
+                configsByObject.get(childObj)
+            );
             result.put(childObj, rel);
         }
         return result;
     }
 
     private static List<Id> resolveChildIds(
-        String childObjectApiName, String parentLookupField, List<Id> parentIds
-    ) {
-        return resolveChildIds(childObjectApiName, parentLookupField, parentIds, null);
-    }
-
-    private static List<Id> resolveChildIds(
-        String childObjectApiName, String parentLookupField, List<Id> parentIds, Integer maxRows
+        String childObjectApiName, ChildRelationInfo rel, List<Id> parentIds, Integer maxRows
     ) {
         try { Schema.describeSObjects(new List<String>{ childObjectApiName }); }
         catch (Exception e) { return new List<Id>(); }
@@ -380,7 +387,8 @@ public with sharing class TEKCO_AnonymizationByIdController {
         try {
             List<SObject> children = Database.query(
                 'SELECT Id FROM ' + childObjectApiName
-                + ' WHERE ' + parentLookupField + ' IN :parentIds'
+                + ' WHERE ' + rel.parentLookupField + ' IN :parentIds'
+                + (rel.additionalFilter == null ? '' : ' AND ' + rel.additionalFilter)
                 + (maxRows == null ? '' : ' LIMIT ' + maxRows)
             );
             for (SObject child : children) childIds.add(child.Id);
@@ -437,8 +445,7 @@ public with sharing class TEKCO_AnonymizationByIdController {
             List<Id> parentIds = directIdsByObject.get(rel.parentObjectApiName);
             if (parentIds == null || parentIds.isEmpty()) return new List<Id>();
             return resolveChildIds(
-                childObj, rel.parentLookupField, parentIds,
-                TEKCO_AnonymizationPreviewService.MAX_SAMPLE_SIZE
+                childObj, rel, parentIds, TEKCO_AnonymizationPreviewService.MAX_SAMPLE_SIZE
             );
         }
         return new List<Id>();
@@ -447,6 +454,7 @@ public with sharing class TEKCO_AnonymizationByIdController {
     private class ChildRelationInfo {
         String parentObjectApiName;
         String parentLookupField;
+        String additionalFilter;
     }
 
     public class ResolveResultDTO {

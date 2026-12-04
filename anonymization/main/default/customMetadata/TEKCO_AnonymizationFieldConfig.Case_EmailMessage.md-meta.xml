@@ -32,7 +32,7 @@
     </values>
     <values>
         <field>TEKCO_PatternType__c</field>
-        <value xsi:type="xsd:string">EMAIL_MESSAGE_LOREM</value>
+        <value xsi:type="xsd:string">EMAIL_MESSAGE_DELETE</value>
     </values>
     <values>
         <field>TEKCO_RecordTypeDeveloperName__c</field>

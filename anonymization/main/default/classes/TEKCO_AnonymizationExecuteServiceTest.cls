@@ -254,4 +254,41 @@ private class TEKCO_AnonymizationExecuteServiceTest {
             new TEKCO_AnonymizationFieldConfig__mdt()),
             'Une regle sans record type s applique a tout l objet');
     }
+
+    private static TEKCO_AnonymizationExecuteService.RecordOutcome applyEmailPattern(EmailMessage email, String patternType) {
+        return TEKCO_AnonymizationExecuteService.applyPatternsTo(
+            email,
+            new List<TEKCO_AnonymizationFieldConfig__mdt>{ new TEKCO_AnonymizationFieldConfig__mdt(
+                TEKCO_ObjectApiName__c = 'EmailMessage',
+                TEKCO_FieldApiName__c  = 'TextBody',
+                TEKCO_PatternType__c   = patternType,
+                TEKCO_IsActive__c      = true
+            ) },
+            new Map<String, TEKCO_AnonymizationPattern__mdt>(),
+            new Map<Id, String>(),
+            null
+        );
+    }
+
+    @isTest
+    static void applyPatternsTo_emailMessageDelete_deletesDraftsAndSentEmails() {
+        for (String status : new List<String>{ '5', '3' }) {
+            EmailMessage email = new EmailMessage(Status = status, TextBody = 'secret body');
+            TEKCO_AnonymizationExecuteService.RecordOutcome outcome = applyEmailPattern(email, 'EMAIL_MESSAGE_DELETE');
+            System.assertEquals(true, outcome.toDelete, 'Status ' + status + ' is deleted');
+            System.assertEquals(false, outcome.modified, 'Nothing is updated, so no From address is checked');
+            System.assertEquals('secret body', email.TextBody);
+        }
+    }
+
+    @isTest
+    static void applyPatternsTo_emailMessageLorem_masksDraftsAndDeletesSentEmails() {
+        EmailMessage draft = new EmailMessage(Status = '5', TextBody = 'secret body');
+        TEKCO_AnonymizationExecuteService.RecordOutcome draftOutcome = applyEmailPattern(draft, 'EMAIL_MESSAGE_LOREM');
+        System.assertEquals(true, draftOutcome.modified);
+        System.assertEquals(TEKCO_AnonymizationPatternService.LOREM_TEXT, draft.TextBody);
+
+        EmailMessage sent = new EmailMessage(Status = '3', TextBody = 'secret body');
+        System.assertEquals(true, applyEmailPattern(sent, 'EMAIL_MESSAGE_LOREM').toDelete);
+    }
 }

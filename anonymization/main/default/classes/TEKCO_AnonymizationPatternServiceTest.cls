@@ -339,4 +339,70 @@ private class TEKCO_AnonymizationPatternServiceTest {
         System.assertEquals('12345', short5, 'La suite reste 1,2,3... a partir de 1');
         System.assertEquals(short5, short5Again, 'Meme longueur : meme suite, servie par le cache');
     }
+
+    @isTest
+    static void ssnUnique_isPrefixPlusTheRecordId() {
+        Account acc = new Account(Id = '001000000000001AAA');
+        String result = TEKCO_AnonymizationPatternService.applyPattern(
+            'SSN_UNIQUE', '12345678901', acc, activePattern('SSN_UNIQUE')
+        );
+        System.assertEquals('ANON001000000000001', result);
+        System.assert(result.length() <= 20, 'Fits ACCCO_SocialSecurityNumber__pc');
+    }
+
+    @isTest
+    static void ssnUnique_differsPerRecordAndIgnoresTheOriginalValue() {
+        TEKCO_AnonymizationPattern__mdt pattern = activePattern('SSN_UNIQUE');
+        String first = TEKCO_AnonymizationPatternService.applyPattern(
+            'SSN_UNIQUE', '30123456', new Account(Id = '001000000000001AAA'), pattern
+        );
+        String second = TEKCO_AnonymizationPatternService.applyPattern(
+            'SSN_UNIQUE', '30123456', new Account(Id = '001000000000002AAA'), pattern
+        );
+        String again = TEKCO_AnonymizationPatternService.applyPattern(
+            'SSN_UNIQUE', first, new Account(Id = '001000000000001AAA'), pattern
+        );
+        System.assertNotEquals(first, second, 'Two patients with the same SSN get different values');
+        System.assertEquals(first, again, 'A second run gives the same value, so nothing is rewritten');
+    }
+
+    @isTest
+    static void ssnUnique_blankOrNoId_isLeftUnchanged() {
+        TEKCO_AnonymizationPattern__mdt pattern = activePattern('SSN_UNIQUE');
+        System.assertEquals(null, TEKCO_AnonymizationPatternService.applyPattern(
+            'SSN_UNIQUE', null, new Account(Id = '001000000000001AAA'), pattern
+        ));
+        System.assertEquals('12345678901', TEKCO_AnonymizationPatternService.applyPattern(
+            'SSN_UNIQUE', '12345678901', new Account(), pattern
+        ));
+    }
+
+    @isTest
+    static void addressStreet_replacesTheFirstNumberWithOneDerivedFromTheId() {
+        TEKCO_AnonymizationPattern__mdt pattern = activePattern('ADDRESS_STREET_RANDOM');
+        Account acc = new Account(Id = '001000000000001AAA');
+        String result = TEKCO_AnonymizationPatternService.applyPattern(
+            'ADDRESS_STREET_RANDOM', '12 rue de la Paix 75002', acc, pattern
+        );
+        Integer streetNumber = Integer.valueOf(result.substringBefore(' '));
+        System.assert(streetNumber >= 1 && streetNumber <= 999, 'Street number in 1-999: ' + result);
+        System.assert(result.endsWith(' rue de la Paix 75002'), 'Only the first number changes: ' + result);
+        System.assertEquals(result, TEKCO_AnonymizationPatternService.applyPattern(
+            'ADDRESS_STREET_RANDOM', result, acc, pattern
+        ), 'A second pass gives the same value, so nothing is rewritten');
+        System.assertEquals(result, TEKCO_AnonymizationPatternService.applyPattern(
+            'ADDRESS_STREET_RANDOM', '12 rue de la Paix 75002', new Account(Id = '001000000000001'), pattern
+        ), 'The 15- and 18-character Ids give the same number');
+    }
+
+    @isTest
+    static void addressStreet_noNumberOrNoId_isLeftUnchanged() {
+        TEKCO_AnonymizationPattern__mdt pattern = activePattern('ADDRESS_STREET_RANDOM');
+        System.assertEquals('rue de la Paix', TEKCO_AnonymizationPatternService.applyPattern(
+            'ADDRESS_STREET_RANDOM', 'rue de la Paix', new Account(Id = '001000000000001AAA'), pattern
+        ));
+        System.assertEquals('12 rue de la Paix', TEKCO_AnonymizationPatternService.applyPattern(
+            'ADDRESS_STREET_RANDOM', '12 rue de la Paix', new Account(), pattern
+        ));
+    }
 }
