@@ -9,6 +9,7 @@ public inherited sharing class TEKCO_AnonymizationBypassService {
     }
 
     public class BypassSnapshot {
+        public Id                   userId;
         public Boolean              hasPreExistingRecord;
         public Map<String, Boolean> preExistingFieldValues;
     }
@@ -62,6 +63,7 @@ public inherited sharing class TEKCO_AnonymizationBypassService {
 
     public static BypassSnapshot activate() {
         BypassSnapshot snapshot = new BypassSnapshot();
+        snapshot.userId = UserInfo.getUserId();
         snapshot.preExistingFieldValues = new Map<String, Boolean>();
         snapshot.hasPreExistingRecord = false;
 
@@ -88,7 +90,9 @@ public inherited sharing class TEKCO_AnonymizationBypassService {
         if (snapshot == null) return;
         if (!bypassAvailable()) return;
 
-        SObject recordToRestore = getOrNewBypassRecord(UserInfo.getUserId());
+        SObject recordToRestore = getOrNewBypassRecord(
+            snapshot.userId != null ? snapshot.userId : UserInfo.getUserId()
+        );
 
         if (!snapshot.hasPreExistingRecord) {
             for (String fieldName : getBypassFieldNames()) {

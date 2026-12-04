@@ -16,17 +16,25 @@
      - The User configs exclude %airliquide.com%: internal e-mails end in .invalid in a sandbox.
      - The countries mapped from the selected brands are listed once each in the country condition.
      - The brand list shows each brand's API name after its label.
+     - Each run records the launcher's bypass settings on its audit log (TEKCO_BypassSnapshot__c).
+       A later launch closes a run whose job was aborted or died without reaching finish(),
+       and restores the bypass settings that run recorded.
      - The destructive removes the Contact_Patient_* configs, whose SSN_SEQUENTIAL would overwrite
        SSN_UNIQUE, and the SAMCO_PrescriberPreferences_* configs, which name no existing object.
      (replace ~- with double dashes; XML comments cannot contain them)
 -->
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
-    <types>        <members>TEKCO_AnonymizationByIdController</members>
+    <types>
+        <members>TEKCO_AnonymizationAuditService</members>
+        <members>TEKCO_AnonymizationByIdController</members>
+        <members>TEKCO_AnonymizationBypassService</members>
         <members>TEKCO_AnonymizationController</members>
         <members>TEKCO_AnonymizationExecuteService</members>
         <members>TEKCO_AnonymizationExecuteServiceTest</members>
         <members>TEKCO_AnonymizationFieldBatch</members>
         <members>TEKCO_AnonymizationGuard</members>
+        <members>TEKCO_AnonymizationGuardTest</members>
+        <members>TEKCO_AnonymizationLaunchService</members>
         <members>TEKCO_AnonymizationOrgConfigService</members>
         <members>TEKCO_AnonymizationOrgConfigServiceTest</members>
         <members>TEKCO_AnonymizationPatternService</members>
@@ -53,6 +61,14 @@
         <members>TEKCO_AnonymizationFieldConfig.User_Phone</members>
         <members>TEKCO_AnonymizationFieldConfig.User_Username</members>
         <name>CustomMetadata</name>
+    </types>
+    <types>
+        <members>TEKCO_AnonymizationAuditLog__c.TEKCO_BypassSnapshot__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>TEKCO_AnonymizationAdmin</members>
+        <name>PermissionSet</name>
     </types>
     <version>65.0</version>
 </Package>

@@ -836,25 +836,25 @@ try to launch.
 
 **Expected**: refused. Deploying to production is harmless; nothing can be run there.
 
-## K2 — Aborting leaves the bypass raised
+## K2 — An abort is repaired by the next launch
 
-**Intent**: this is a real operational hazard and the recovery must be rehearsed once, not
-discovered during an incident.
+**Intent**: an aborted run skips `finish()` and leaves the bypass raised. The next launch must
+put it back from the values the run recorded, or every later run would capture the raised state
+and restore it.
 
 *Skip where `TEKCO_BypassObjectApiName__c` is blank.*
 
 **Steps**: launch a run, then **Setup → Apex Jobs → Abort**. Open
 **Setup → Custom Settings → TEKCO Bypass Settings → Manage**.
 
-**Expected**: every checkbox on your user's record is **still ticked**. `finish()` never ran, so
-nothing restored them. The audit log stays on `Running`.
+**Expected**: every checkbox on your user's record is **still ticked**, and the audit log stays
+on `Running`. Its `TEKCO_BypassSnapshot__c` holds the values from before the run.
 
-**Then recover**, and confirm the recovery: untick every box, or delete the user-level record if
-you had none before. Edit a record that should fire a trigger and check that it does.
+**Then launch again**, with any small scope. Before it starts, open the custom setting again.
 
-**Then confirm the guard recovers too**: the abandoned `Running` log must not block the next
-launch — the aborted job reads `Aborted`, so the guard treats the log as stale. Launch again; it
-should start.
+**Expected**: the aborted log is `Failed`, its error message says the bypass was restored, and
+your record shows the values from before the first run until the new run raises them again. When
+the new run ends, they are the same values.
 
 ## K3 — A run with errors still restores the bypass
 

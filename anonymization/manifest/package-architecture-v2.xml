@@ -2,7 +2,7 @@
 <!-- Anonymization tool, complete package for a STANDARD TEKCO org.
 
      WHAT IT DEPLOYS: every piece of anonymization metadata for a TEKCO org. Apex, the LWC, the
-     four objects and all 37 of their fields, the four layouts, the tab, the permission set, the
+     four objects and all 38 of their fields, the four layouts, the tab, the permission set, the
      custom permission, the 16 shared pattern records, the org config record, and the 76
      TEKCO_AnonymizationFieldConfig records (Portugal's ALH_* configs are not included).
 
@@ -105,6 +105,7 @@
     </types>
     <types>
         <members>TEKCO_AnonymizationAuditLog__c.TEKCO_BrandFilter__c</members>
+        <members>TEKCO_AnonymizationAuditLog__c.TEKCO_BypassSnapshot__c</members>
         <members>TEKCO_AnonymizationAuditLog__c.TEKCO_DocumentsDeleted__c</members>
         <members>TEKCO_AnonymizationAuditLog__c.TEKCO_EndTime__c</members>
         <members>TEKCO_AnonymizationAuditLog__c.TEKCO_ErrorMessage__c</members>

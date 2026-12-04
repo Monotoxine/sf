@@ -133,6 +133,7 @@ has v2 needs only that, not the whole package. Every component in it is also in
 | `EMAIL_MESSAGE_DELETE` pattern, used by `Case_EmailMessage` | updating a draft whose From address is no longer valid in the sandbox is refused |
 | `(No brand)` brand option | a run filtered by brands never reached the records with no brand |
 | The six `User_*` configs exclude `%airliquide.com%`, not `%airliquide.com` | in a sandbox, internal e-mails end in `.invalid`, so the old filter excluded none |
+| `TEKCO_BypassSnapshot__c` on the audit log; each launch repairs aborted runs | an abort left the launcher's bypass raised, and every later run kept it raised |
 
 Deploy it with the destructive manifest, which removes the `Contact_Patient_*` and
 `SAMCO_PrescriberPreferences_*` configs:
@@ -410,22 +411,33 @@ counted. File and history deletions have their own counters.
 most 50 errors, and a run accumulates at most 200. The counters stay exact past those ceilings;
 the individual identities do not.
 
-### ⚠️ Aborting a run leaves the bypass raised — you must clear it by hand
+### ⚠️ Aborting a run leaves the bypass raised until the next launch
 
 **Read this before aborting a job from Setup → Apex Jobs.**
 
 Launching switches **every** bypass checkbox to `true` for **the user who launched the run**.
-The original values are captured first and put back automatically when the chain finishes —
-successfully or with errors.
+The original values are captured first, stored on the run's audit log
+(`TEKCO_BypassSnapshot__c`), and put back automatically when the chain finishes — successfully
+or with errors.
 
 **That restore only happens in the batch's `finish()` method.** Aborting from
-**Setup → Apex Jobs → Abort** skips `finish()`, so **the bypass flags stay on indefinitely**.
+**Setup → Apex Jobs → Abort** skips `finish()`, so **the bypass flags stay on** and the log stays
+on `Running`.
 
-**Why this matters:** the flags are scoped to your user, not to the batch. Until you clear them,
-*every* subsequent action you take in that sandbox — manual record edits, data loads, other
-tooling — runs with all automation bypassed. Nothing warns you, and it persists across sessions.
+**The next launch repairs it.** Before raising its own bypass, every launch looks for `Running`
+logs whose job has ended (aborted, failed, or gone), restores the bypass values each one
+recorded — the most recent first, so the oldest values win — and closes it as `Failed` with a
+message saying so. This works whoever launches next: the snapshot names whose bypass it is.
 
-**To restore them after an abort:**
+**Until then the flags stay on.** They are scoped to the user, not to the batch: every action
+of that user in the sandbox — record edits, data loads, other tooling — runs with all automation
+bypassed. In AmerUAT, an abort on 03/12 left *AL Process Automation* with every flag on, and
+before this fix each later run captured that state and put it back.
+
+A run launched before `TEKCO_BypassSnapshot__c` existed has nothing recorded: the next launch
+closes it as `Failed`, says its bypass state is unknown, and the flags must be put back by hand.
+
+**To restore them by hand:**
 
 1. **Setup → Custom Settings → TEKCO Bypass Settings → Manage**.
 2. Find the record owned by **your user**.
@@ -437,8 +449,8 @@ tooling — runs with all automation bypassed. Nothing warns you, and it persist
 **Preferred alternative:** let the chain finish. Anonymization is idempotent for every pattern
 — a field is only written when the anonymized value differs from the current one — so a run
 that completes with errors is safe, and re-launching afterwards
-processes only what remains. Abort only when you genuinely must stop now, and clear the flags
-straight afterwards.
+processes only what remains. Abort only when you genuinely must stop now, and launch again, or
+clear the flags by hand, straight afterwards.
 
 ---
 
@@ -750,9 +762,10 @@ One parent can own hundreds of files, and a chunk can resolve more rows than the
 limit allows. The delete service stops at the remaining budget and reports the shortfall rather
 than failing. Re-launching processes what was left.
 
-### Aborting a job by hand leaves the bypass raised
+### Aborting a job by hand leaves the bypass raised until the next launch
 
-`finish()` never runs, so nothing restores it. Manual recovery in section 11.
+`finish()` never runs, so the bypass is only restored when the next run is launched, from the
+values recorded on the aborted run's audit log. Details and manual recovery in section 11.
 
 ### `ADDRESS_STREET_RANDOM` on a value with no number
 

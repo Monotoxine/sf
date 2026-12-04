@@ -334,5 +334,7 @@ existed have it blank, and the queries fall back to the old test for those.
   do different things — `Address.Street` has the same field and pattern behind both, so nothing
   is wrong there. `validateFilterDiscrimination()` reports the case if it ever arises.
 - **Asset Files cannot be deleted** by the ContentDocument phase.
-- **Aborting a job by hand leaves the bypass raised.** `finish()` never runs, so nothing
-  restores it — see [`DEPLOYMENT_AND_USAGE.md`](DEPLOYMENT_AND_USAGE.md) for the manual recovery.
+- **Aborting a job by hand leaves the bypass raised until the next launch.** `finish()` never
+  runs. Each run stores the launcher's bypass values on its audit log; the next launch restores
+  them and closes the aborted run as `Failed` — see
+  [`DEPLOYMENT_AND_USAGE.md`](DEPLOYMENT_AND_USAGE.md).

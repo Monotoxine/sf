@@ -442,4 +442,54 @@ private class TEKCO_AnonymizationGuardTest {
         System.assertEquals(0, TEKCO_AnonymizationGuard.validateFilterDiscrimination(
             new List<TEKCO_AnonymizationFieldConfig__mdt>()).size());
     }
+
+    @isTest
+    static void recoverAbandonedRuns_restoresTheBypassAndClosesTheLog() {
+        TEKCO_AnonymizationBypassService.BypassSnapshot snapshot = TEKCO_AnonymizationBypassService.activate();
+        TEKCO_AnonymizationAuditLog__c abandoned = new TEKCO_AnonymizationAuditLog__c(
+            TEKCO_Status__c         = 'Running',
+            TEKCO_StartTime__c      = Datetime.now().addHours(-2),
+            TEKCO_JobId__c          = '707000000000000AAA',
+            TEKCO_BypassSnapshot__c = JSON.serialize(snapshot)
+        );
+        TEKCO_AnonymizationAuditLog__c unrecorded = new TEKCO_AnonymizationAuditLog__c(
+            TEKCO_Status__c    = 'Running',
+            TEKCO_StartTime__c = Datetime.now().addHours(-3),
+            TEKCO_JobId__c     = '707000000000001AAA'
+        );
+        insert new List<TEKCO_AnonymizationAuditLog__c>{ abandoned, unrecorded };
+
+        Test.startTest();
+        TEKCO_AnonymizationGuard.recoverAbandonedRuns();
+        Test.stopTest();
+
+        Map<Id, TEKCO_AnonymizationAuditLog__c> logs = new Map<Id, TEKCO_AnonymizationAuditLog__c>([
+            SELECT TEKCO_Status__c, TEKCO_EndTime__c, TEKCO_ErrorMessage__c
+            FROM TEKCO_AnonymizationAuditLog__c WHERE Id IN :new List<Id>{ abandoned.Id, unrecorded.Id }
+        ]);
+        System.assertEquals('Failed', logs.get(abandoned.Id).TEKCO_Status__c);
+        System.assertNotEquals(null, logs.get(abandoned.Id).TEKCO_EndTime__c);
+        System.assert(logs.get(abandoned.Id).TEKCO_ErrorMessage__c.startsWith('Closed when the next run started'),
+            logs.get(abandoned.Id).TEKCO_ErrorMessage__c);
+        System.assert(logs.get(abandoned.Id).TEKCO_ErrorMessage__c.contains('was restored'),
+            logs.get(abandoned.Id).TEKCO_ErrorMessage__c);
+        System.assertEquals('Failed', logs.get(unrecorded.Id).TEKCO_Status__c);
+        System.assert(logs.get(unrecorded.Id).TEKCO_ErrorMessage__c.contains('was not recorded'),
+            logs.get(unrecorded.Id).TEKCO_ErrorMessage__c);
+        System.assertEquals(UserInfo.getUserId(), snapshot.userId, 'The snapshot names whose bypass it is');
+    }
+
+    @isTest
+    static void recoverAbandonedRuns_leavesALiveLaunchAlone() {
+        TEKCO_AnonymizationAuditLog__c justLaunched = new TEKCO_AnonymizationAuditLog__c(
+            TEKCO_Status__c = 'Running', TEKCO_StartTime__c = Datetime.now()
+        );
+        insert justLaunched;
+
+        TEKCO_AnonymizationGuard.recoverAbandonedRuns();
+
+        System.assertEquals('Running',
+            [SELECT TEKCO_Status__c FROM TEKCO_AnonymizationAuditLog__c WHERE Id = :justLaunched.Id].TEKCO_Status__c,
+            'A launch under five minutes old with no job yet is treated as live');
+    }
 }

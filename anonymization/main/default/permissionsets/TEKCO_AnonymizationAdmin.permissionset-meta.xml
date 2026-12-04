@@ -20,6 +20,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>TEKCO_AnonymizationAuditLog__c.TEKCO_BypassSnapshot__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>TEKCO_AnonymizationAuditLog__c.TEKCO_DocumentsDeleted__c</field>
         <readable>true</readable>
     </fieldPermissions>

@@ -106,6 +106,7 @@ public with sharing class TEKCO_AnonymizationLaunchService {
             throw TEKCO_AnonymizationGuard.rejection(request.nothingToDoMessage);
         }
 
+        TEKCO_AnonymizationGuard.recoverAbandonedRuns();
         TEKCO_AnonymizationBypassService.BypassSnapshot bypassSnapshot =
             TEKCO_AnonymizationBypassService.activate();
 
@@ -116,6 +117,7 @@ public with sharing class TEKCO_AnonymizationLaunchService {
                 TEKCO_ObjectApiName__c = request.objectsLabel,
                 TEKCO_Status__c        = 'Running',
                 TEKCO_RunMode__c       = request.byId ? 'BY_ID' : 'BY_CRITERIA',
+                TEKCO_BypassSnapshot__c = JSON.serialize(bypassSnapshot),
                 TEKCO_StartTime__c     = Datetime.now()
             );
             insert auditLog;

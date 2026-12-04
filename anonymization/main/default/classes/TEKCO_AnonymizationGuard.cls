@@ -25,33 +25,56 @@ public inherited sharing class TEKCO_AnonymizationGuard {
     }
 
     public static void assertNoRunInProgress() {
-        List<TEKCO_AnonymizationAuditLog__c> running = [
-            SELECT Id, Name, TEKCO_JobId__c, TEKCO_StartTime__c, TEKCO_TriggeredBy__r.Name
+        List<TEKCO_AnonymizationAuditLog__c> running = runningLogs();
+        Map<Id, AsyncApexJob> jobsById = loadJobs(running);
+        for (TEKCO_AnonymizationAuditLog__c log : running) {
+            if (isLive(log, jobsById)) throw refusal(log);
+        }
+    }
+
+    public static void recoverAbandonedRuns() {
+        List<TEKCO_AnonymizationAuditLog__c> running = runningLogs();
+        Map<Id, AsyncApexJob> jobsById = loadJobs(running);
+        for (TEKCO_AnonymizationAuditLog__c log : running) {
+            if (isLive(log, jobsById)) continue;
+
+            AsyncApexJob job = jobsById.get(asJobId(log.TEKCO_JobId__c));
+            String ending = 'Closed when the next run started: its job '
+                + (job != null ? 'ended as ' + job.Status : 'never started or no longer exists')
+                + ' without reaching finish(). ';
+            if (String.isNotBlank(log.TEKCO_BypassSnapshot__c)) {
+                TEKCO_AnonymizationBypassService.restore(
+                    (TEKCO_AnonymizationBypassService.BypassSnapshot) JSON.deserialize(
+                        log.TEKCO_BypassSnapshot__c, TEKCO_AnonymizationBypassService.BypassSnapshot.class
+                    )
+                );
+                ending += 'The automation bypass of the user who launched it was restored.';
+            } else {
+                ending += 'Its bypass state was not recorded: check the bypass settings of the user who launched it.';
+            }
+            TEKCO_AnonymizationAuditService.closeAbandoned(log.Id, ending);
+        }
+    }
+
+    private static List<TEKCO_AnonymizationAuditLog__c> runningLogs() {
+        return [
+            SELECT Id, Name, TEKCO_JobId__c, TEKCO_StartTime__c, TEKCO_TriggeredBy__r.Name,
+                   TEKCO_BypassSnapshot__c
             FROM TEKCO_AnonymizationAuditLog__c
             WHERE TEKCO_Status__c = 'Running'
             ORDER BY TEKCO_StartTime__c DESC
             LIMIT 50
         ];
-        if (running.isEmpty()) return;
+    }
 
-        Map<Id, AsyncApexJob> jobsById = loadJobs(running);
-        Datetime staleBefore = Datetime.now().addMinutes(-UNSTARTED_LAUNCH_GRACE_MINUTES);
-
-        for (TEKCO_AnonymizationAuditLog__c log : running) {
-            Id jobId = asJobId(log.TEKCO_JobId__c);
-
-            if (jobId == null) {
-                if (log.TEKCO_StartTime__c != null && log.TEKCO_StartTime__c > staleBefore) {
-                    throw refusal(log);
-                }
-                continue;
-            }
-
-            AsyncApexJob job = jobsById.get(jobId);
-            if (job != null && LIVE_JOB_STATUSES.contains(job.Status)) {
-                throw refusal(log);
-            }
+    private static Boolean isLive(TEKCO_AnonymizationAuditLog__c log, Map<Id, AsyncApexJob> jobsById) {
+        Id jobId = asJobId(log.TEKCO_JobId__c);
+        if (jobId == null) {
+            return log.TEKCO_StartTime__c != null
+                && log.TEKCO_StartTime__c > Datetime.now().addMinutes(-UNSTARTED_LAUNCH_GRACE_MINUTES);
         }
+        AsyncApexJob job = jobsById.get(jobId);
+        return job != null && LIVE_JOB_STATUSES.contains(job.Status);
     }
 
     private static final Integer UNSTARTED_LAUNCH_GRACE_MINUTES = 5;

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>TEKCO_BypassSnapshot__c</fullName>
+    <description>The automation bypass settings of the user who launched the run, as they were before it. Restored by the next launch if this run ended without restoring them.</description>
+    <label>Bypass Snapshot</label>
+    <length>131072</length>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>
