@@ -12,18 +12,22 @@
      - By ID applies the child configs' additional filter when it finds children through a parent.
      - EMAIL_MESSAGE_DELETE: the EmailMessage is deleted, draft or sent. Case_EmailMessage uses it:
        updating a draft whose From address is no longer valid in the sandbox is refused.
+     - A (No brand) brand option selects the records whose brand is empty.
+     - The User configs exclude %airliquide.com%: internal e-mails end in .invalid in a sandbox.
+     - The countries mapped from the selected brands are listed once each in the country condition.
      - The destructive removes the Contact_Patient_* configs, whose SSN_SEQUENTIAL would overwrite
        SSN_UNIQUE, and the SAMCO_PrescriberPreferences_* configs, which name no existing object.
      (replace ~- with double dashes; XML comments cannot contain them)
 -->
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
-    <types>
-        <members>TEKCO_AnonymizationByIdController</members>
+    <types>        <members>TEKCO_AnonymizationByIdController</members>
         <members>TEKCO_AnonymizationController</members>
         <members>TEKCO_AnonymizationExecuteService</members>
         <members>TEKCO_AnonymizationExecuteServiceTest</members>
         <members>TEKCO_AnonymizationFieldBatch</members>
         <members>TEKCO_AnonymizationGuard</members>
+        <members>TEKCO_AnonymizationOrgConfigService</members>
+        <members>TEKCO_AnonymizationOrgConfigServiceTest</members>
         <members>TEKCO_AnonymizationPatternService</members>
         <members>TEKCO_AnonymizationPatternServiceTest</members>
         <members>TEKCO_AnonymizationPreviewService</members>
@@ -31,8 +35,7 @@
         <members>TEKCO_AnonymizationScopeQueryBuilderTest</members>
         <name>ApexClass</name>
     </types>
-    <types>
-        <members>TEKCO_AnonymizationPattern.ADDRESS_STREET_RANDOM</members>
+    <types>        <members>TEKCO_AnonymizationPattern.ADDRESS_STREET_RANDOM</members>
         <members>TEKCO_AnonymizationPattern.EMAIL_MESSAGE_DELETE</members>
         <members>TEKCO_AnonymizationPattern.SSN_UNIQUE</members>
         <members>TEKCO_AnonymizationFieldConfig.Case_EmailMessage</members>
@@ -42,6 +45,12 @@
         <members>TEKCO_AnonymizationFieldConfig.Contact_MailingStreet</members>
         <members>TEKCO_AnonymizationFieldConfig.IndividualP_ACCCO_SocialSecurityNumber</members>
         <members>TEKCO_AnonymizationFieldConfig.Patient_ACCCO_SocialSecurityNumber</members>
+        <members>TEKCO_AnonymizationFieldConfig.User_Email</members>
+        <members>TEKCO_AnonymizationFieldConfig.User_FirstName</members>
+        <members>TEKCO_AnonymizationFieldConfig.User_LastName</members>
+        <members>TEKCO_AnonymizationFieldConfig.User_MobilePhone</members>
+        <members>TEKCO_AnonymizationFieldConfig.User_Phone</members>
+        <members>TEKCO_AnonymizationFieldConfig.User_Username</members>
         <name>CustomMetadata</name>
     </types>
     <version>65.0</version>

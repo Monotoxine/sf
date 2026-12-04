@@ -131,6 +131,8 @@ has v2 needs only that, not the whole package. Every component in it is also in
 | The four `Contact_*` configs: no record type, `IsPersonAccount = false` | person-account Contacts were anonymized twice, once through their Account |
 | By ID applies the child configs' additional filter | By ID picked up person-account Contacts despite that filter |
 | `EMAIL_MESSAGE_DELETE` pattern, used by `Case_EmailMessage` | updating a draft whose From address is no longer valid in the sandbox is refused |
+| `(No brand)` brand option | a run filtered by brands never reached the records with no brand |
+| The six `User_*` configs exclude `%airliquide.com%`, not `%airliquide.com` | in a sandbox, internal e-mails end in `.invalid`, so the old filter excluded none |
 
 Deploy it with the destructive manifest, which removes the `Contact_Patient_*` and
 `SAMCO_PrescriberPreferences_*` configs:
@@ -247,6 +249,13 @@ every record is in scope.
 > Objects with no `TEKCO_Brand__c` field but with `TEKCO_Country__c` are filtered by country
 > instead, derived from the selected brands through `TEKCO_CountryBrandSetting__mdt` (standard
 > orgs) or through the brand object (orgs configured with `TEKCO_BrandObjectApiName__c`).
+
+**`(No brand)`**, first in the list, selects the records whose brand is empty: `TEKCO_Brand__c`,
+the brand lookup in a brand-object org, or `TEKCO_Country__c` on an object filtered by country.
+Alone, it reaches only those records; with brands, the records of those brands and the records
+with none. A run filtered by brands never reaches a record with no brand otherwise: in AmerUAT,
+29,253 prescribers and 231,974 Cases have none. An object with no brand field at all is
+processed in full, whatever the selection, as for any brand.
 
 ### Objects
 

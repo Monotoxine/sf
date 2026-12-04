@@ -248,11 +248,26 @@ private class TEKCO_AnonymizationOrgConfigServiceTest {
     }
 
     @isTest
-    static void countryCondition_brandWithNoCountry_selectsNothing() {
+    static void valueCondition_brandWithNoCountry_selectsNothing() {
         System.assertEquals(TEKCO_AnonymizationOrgConfigService.NO_RECORD_CONDITION,
-            TEKCO_AnonymizationOrgConfigService.countryCondition(new List<String>()),
+            TEKCO_AnonymizationOrgConfigService.valueCondition('TEKCO_Country__c', 'TEKCO_Country__c', new List<String>(), false),
             'A brand with no country must not drop the brand filter');
         System.assertEquals('TEKCO_Country__c IN (\'FR\')',
-            TEKCO_AnonymizationOrgConfigService.countryCondition(new List<String>{ 'FR' }));
+            TEKCO_AnonymizationOrgConfigService.valueCondition('TEKCO_Country__c', 'TEKCO_Country__c', new List<String>{ 'FR' }, false));
+    }
+
+    @isTest
+    static void valueCondition_noBrand_selectsTheBlankValues() {
+        System.assertEquals('TEKCO_Brand__c = null',
+            TEKCO_AnonymizationOrgConfigService.valueCondition('TEKCO_Brand__c', 'TEKCO_Brand__c', new List<String>(), true));
+        System.assertEquals('(TEKCO_Brand__c IN (\'B1\') OR TEKCO_Brand__c = null)',
+            TEKCO_AnonymizationOrgConfigService.valueCondition('TEKCO_Brand__c', 'TEKCO_Brand__c', new List<String>{ 'B1' }, true));
+    }
+
+    @isTest
+    static void realBrands_dropsTheNoBrandOption() {
+        System.assertEquals(new List<String>{ 'B1' }, TEKCO_AnonymizationOrgConfigService.realBrands(
+            new List<String>{ TEKCO_AnonymizationOrgConfigService.NO_BRAND, 'B1' }
+        ));
     }
 }

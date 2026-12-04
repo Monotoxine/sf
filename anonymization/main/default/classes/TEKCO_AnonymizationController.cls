@@ -9,7 +9,12 @@ public with sharing class TEKCO_AnonymizationController {
     public static List<Map<String, String>> getBrands() {
         TEKCO_AnonymizationGuard.assertCanAnonymize();
         TEKCO_AnonymizationOrgConfigService.OrgConfig cfg = TEKCO_AnonymizationOrgConfigService.getConfig();
-        List<Map<String, String>> brandOptions = new List<Map<String, String>>();
+        List<Map<String, String>> brandOptions = new List<Map<String, String>>{
+            new Map<String, String>{
+                'label' => TEKCO_AnonymizationOrgConfigService.NO_BRAND,
+                'value' => TEKCO_AnonymizationOrgConfigService.NO_BRAND
+            }
+        };
 
         if (cfg.usesBrandObject()) {
             // Portugal mode: query the brand lookup object

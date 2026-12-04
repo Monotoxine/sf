@@ -286,6 +286,17 @@ keyed on `TEKCO_Country__c`. **Preview**.
 **Expected**: 0 records for that object. Then pick a brand that has a mapping: the count is the
 records of its countries only.
 
+## D8 — `(No brand)` reaches the records with no brand
+
+**Intent**: a run filtered by brands used to skip every record whose brand is empty.
+
+**Steps**: select only `(No brand)` and `Account`. **Preview**. Compare with Query Editor:
+`SELECT COUNT() FROM Account WHERE TEKCO_Brand__c = null`, restricted to the record types the
+Account rules cover. Then add one brand and Preview again.
+
+**Expected**: the first count matches the query. With the brand added, the count is the sum of
+both.
+
 ## D7 — Preview counts follow the record-type selection
 
 **Intent**: the counts used to ignore which rules the record-type selection keeps, while the run
@@ -935,7 +946,7 @@ leaves nothing else to read.
 | A — Deployment | A1–A3 | | |
 | B — Access | B1–B2 | | |
 | C — Configuration check | C1–C6 | | |
-| D — Scope and preview | D1, D1b, D2, D2b, D3–D7 | | |
+| D — Scope and preview | D1, D1b, D2, D2b, D3–D8 | | |
 | E — Before/after sample | E1–E4 | | |
 | F — Field selection | F1–F7 | | |
 | G — By Criteria run | G1–G11 | | |

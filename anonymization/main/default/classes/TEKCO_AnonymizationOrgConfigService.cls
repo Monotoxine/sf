@@ -207,6 +207,8 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
     public static String buildBrandCondition(String objectApiName, List<String> selectedBrands) {
         if (selectedBrands == null || selectedBrands.isEmpty()) return null;
         OrgConfig cfg = getConfig();
+        List<String> brands = realBrands(selectedBrands);
+        Boolean noBrand = selectedBrands.contains(NO_BRAND);
 
         if (cfg.usesBrandObject()) {
             if (String.isBlank(cfg.brandLookupFieldOnRecord) || String.isBlank(cfg.brandCodeField)) {
@@ -214,26 +216,39 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
             }
             String lookupFieldApiName = cfg.brandLookupFieldOnRecord.replaceAll('__r$', '__c');
             if (!hasField(objectApiName, lookupFieldApiName)) return null;
-            return cfg.brandLookupFieldOnRecord + '.' + cfg.brandCodeField
-                + ' IN (' + toInClause(selectedBrands) + ')';
+            return valueCondition(
+                cfg.brandLookupFieldOnRecord + '.' + cfg.brandCodeField, lookupFieldApiName, brands, noBrand
+            );
         }
 
         if (hasField(objectApiName, 'TEKCO_Brand__c')) {
-            return 'TEKCO_Brand__c IN (' + toInClause(selectedBrands) + ')';
+            return valueCondition('TEKCO_Brand__c', 'TEKCO_Brand__c', brands, noBrand);
         }
         if (hasField(objectApiName, 'TEKCO_Country__c')) {
-            return countryCondition(getCountriesForBrands(selectedBrands));
+            return valueCondition('TEKCO_Country__c', 'TEKCO_Country__c', getCountriesForBrands(brands), noBrand);
         }
         return null;
     }
 
     public static final String NO_RECORD_CONDITION = 'Id = null';
 
-    /** A brand with no country selects nothing, never every country. */
-    @TestVisible
-    private static String countryCondition(List<String> countries) {
-        if (countries == null || countries.isEmpty()) return NO_RECORD_CONDITION;
-        return 'TEKCO_Country__c IN (' + toInClause(countries) + ')';
+    public static final String NO_BRAND = '(No brand)';
+
+    public static List<String> realBrands(List<String> selectedBrands) {
+        List<String> brands = new List<String>();
+        if (selectedBrands == null) return brands;
+        for (String brand : selectedBrands) {
+            if (brand != NO_BRAND) brands.add(brand);
+        }
+        return brands;
+    }
+
+    public static String valueCondition(String field, String nullField, List<String> values, Boolean noValue) {
+        List<String> terms = new List<String>();
+        if (values != null && !values.isEmpty()) terms.add(field + ' IN (' + toInClause(values) + ')');
+        if (noValue == true) terms.add(nullField + ' = null');
+        if (terms.isEmpty()) return NO_RECORD_CONDITION;
+        return terms.size() == 1 ? terms[0] : '(' + String.join(terms, ' OR ') + ')';
     }
 
     public static String toInClause(List<String> values) {
@@ -247,7 +262,7 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
     private static List<String> queryCountryColumn(
         String sourceObject, String brandField, String countryField, List<String> brands
     ) {
-        List<String> countries = new List<String>();
+        Set<String> countries = new Set<String>();
         String soql = 'SELECT ' + countryField
             + ' FROM ' + sourceObject
             + ' WHERE ' + brandField + ' IN :brands'
@@ -259,6 +274,6 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
             Object country = record.get(countryField);
             if (country != null) countries.add(String.valueOf(country));
         }
-        return countries;
+        return new List<String>(countries);
     }
 }

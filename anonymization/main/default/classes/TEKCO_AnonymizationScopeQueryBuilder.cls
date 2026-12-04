@@ -121,8 +121,11 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
         if (condition != null) return condition;
         if (hasEmailMessagePattern == true
                 && TEKCO_AnonymizationOrgConfigService.hasField('Case', 'TEKCO_Brand__c')) {
-            return 'Parent.TEKCO_Brand__c IN ('
-                + TEKCO_AnonymizationOrgConfigService.toInClause(selectedBrands) + ')';
+            return TEKCO_AnonymizationOrgConfigService.valueCondition(
+                'Parent.TEKCO_Brand__c', 'Parent.TEKCO_Brand__c',
+                TEKCO_AnonymizationOrgConfigService.realBrands(selectedBrands),
+                selectedBrands.contains(TEKCO_AnonymizationOrgConfigService.NO_BRAND)
+            );
         }
         return null;
     }
