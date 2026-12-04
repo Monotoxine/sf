@@ -135,6 +135,7 @@ has v2 needs only that, not the whole package. Every component in it is also in
 | The six `User_*` configs exclude `%airliquide.com%`, not `%airliquide.com` | in a sandbox, internal e-mails end in `.invalid`, so the old filter excluded none |
 | `TEKCO_BypassSnapshot__c` on the audit log; each launch repairs aborted runs | an abort left the launcher's bypass raised, and every later run kept it raised |
 | `Case_EmailMessage` no longer asks for history deletion | EmailMessage has no field history: every run logged *"Field history not enabled for object, skipped: EmailMessage"* |
+| `Case_EmailMessage` filters `ParentId != null` | a run with no brand, or with `(No brand)`, also deleted the emails with no Case, such as the 111,455 Questionnaire Center reminders linked straight to patient Accounts in AmerUAT |
 
 Deploy it with the destructive manifest, which removes the `Contact_Patient_*` and
 `SAMCO_PrescriberPreferences_*` configs:
@@ -753,7 +754,29 @@ in By ID, and nothing reports it.
   address is no longer valid in the sandbox cannot be updated at all, which is why
   `Case_EmailMessage` now deletes them instead.
 
-Both are accepted as they are for now.
+- **Emails with no Case are never touched.** `Case_EmailMessage` filters `ParentId != null`, and
+  finds an email's brand through its Case. An email linked only to an Account (`RelatedToId`),
+  like the Questionnaire Center reminders in AMER, stays in every run, By Criteria or By ID,
+  unless its own Id is pasted in By ID.
+
+These are accepted as they are for now.
+
+#### Deleting every email, not only those of Cases (config only)
+
+1. On `Case_EmailMessage`, empty `TEKCO_AdditionalFilter__c` (today `ParentId != null`).
+2. **By Criteria**: tick EmailMessage and select **no brand**. Every email of the org is deleted,
+   whatever it is linked to: Case, Account, ServiceAppointment, WorkOrder or nothing.
+   - With brands selected, only the emails of those brands' Cases go, as today: the brand is read
+     through the Case, and no config changes that. An email linked only to an Account has no brand
+     for the tool.
+   - `(No brand)` takes the emails with no Case, plus those whose Case has no brand, whatever the
+     brand of the Account they are linked to.
+3. **By ID**: pasting an email's own Id always works. To reach, from a pasted Account, the emails
+   linked straight to it, set `TEKCO_ParentLookupFieldApiName__c` to `RelatedToId` (the parent
+   stays `Account`). The emails of its Cases are then no longer found: By ID follows one route per
+   object, and a second EmailMessage config with the other route is ignored.
+4. Afterwards, set `ParentId != null` back, so a later run without brand does not delete every
+   email again.
 
 ### Asset Files cannot be deleted
 

@@ -23,6 +23,7 @@
      - A Restore bypass button in Recent Runs does the same repair at once, without a run.
      - A deactivated EmailMessage pattern record stops the deletion, as for any pattern.
      - Case_EmailMessage no longer asks for history deletion: EmailMessage has no field history.
+     - Case_EmailMessage filters ParentId != null: emails with no Case are left alone in every run.
      - Both tabs show errors on screen, keep their ticks and confirm the same way; the code is
        tidied (shared constants and helpers, no duplicates), with no change of behaviour.
      - The destructive removes the Contact_Patient_* configs, whose SSN_SEQUENTIAL would overwrite
