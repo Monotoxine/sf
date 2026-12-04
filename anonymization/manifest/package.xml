@@ -126,6 +126,7 @@
         <members>TEKCO_AnonymizationOrgConfig__mdt.TEKCO_BrandCountryField__c</members>
         <members>TEKCO_AnonymizationOrgConfig__mdt.TEKCO_BrandLookupFieldOnRecord__c</members>
         <members>TEKCO_AnonymizationOrgConfig__mdt.TEKCO_ExternalIdFields__c</members>
+        <members>TEKCO_AnonymizationSequence__c.TEKCO_NextValue__c</members>
         <name>CustomField</name>
     </types>
     <types>
@@ -133,6 +134,7 @@
         <members>TEKCO_AnonymizationFieldConfig__mdt</members>
         <members>TEKCO_AnonymizationPattern__mdt</members>
         <members>TEKCO_AnonymizationOrgConfig__mdt</members>
+        <members>TEKCO_AnonymizationSequence__c</members>
         <name>CustomObject</name>
     </types>
     <types>
