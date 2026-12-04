@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customSettingsType>List</customSettingsType>
+    <description>Next SSN_UNIQUE number per brand, one row per brand code. The anonymization runs create and advance the rows.</description>
+    <enableFeeds>false</enableFeeds>
+    <label>TEKCO Anonymization Sequence</label>
+    <visibility>Public</visibility>
+</CustomObject>

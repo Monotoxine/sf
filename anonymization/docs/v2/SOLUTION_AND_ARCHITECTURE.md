@@ -215,6 +215,7 @@ Fourteen pattern records, plus `KEEP`.
 | `EMAIL_PLUS_SFID_SUBDOMAIN` | idem, suffixed with `country.sandbox` |
 | `PHONE_MASK` | Digits masked past the fourth character |
 | `SSN_SEQUENTIAL` | Sequential digits, cycling 1–9, to the source length |
+| `SSN_UNIQUE` | The brand's next number, zero-padded to the source length |
 | `ADDRESS_STREET_RANDOM` | First number replaced by 1–999, derived from the record Id |
 | `LOREM_IPSUM`, `CLEAR`, `ZERO_MASK` | Regex replacements |
 | `EMAIL_MESSAGE_LOREM` | Draft e-mail → lorem text; non-draft → record deleted |
@@ -229,8 +230,10 @@ falls back to the record's own value: the pattern appends rather than replaces, 
 run yields `base+ID+ID@…`, and eventually the field length is exceeded and the DML fails.
 The configuration check warns about this.
 
-**Every pattern is idempotent.** `ADDRESS_STREET_RANDOM` and `SSN_UNIQUE` derive their value
-from the record Id, so a second run computes the same value and writes nothing.
+**Every pattern but `SSN_UNIQUE` is idempotent.** `ADDRESS_STREET_RANDOM` derives its value
+from the record Id, so a second run computes the same value and writes nothing. `SSN_UNIQUE`
+takes the next number of the record's brand, so a second run gives the patient a new one: a
+value derived from the Id could not be both unique and as short as the original SSN.
 
 ---
 
@@ -303,6 +306,13 @@ filter and **widened** the run.
 ### `TEKCO_AnonymizationOrgConfig__mdt`
 
 Per-org resolution, keyed on the org domain prefix. See [`DEPLOYMENT_NON_STANDARD_ORG.md`](DEPLOYMENT_NON_STANDARD_ORG.md).
+
+### `TEKCO_AnonymizationSequence__c`
+
+List custom setting holding `SSN_UNIQUE`'s next number per brand, one row per brand code. A field
+batch chunk takes its numbers in memory and saves the rows before its DML; a preview takes them
+without saving. Chunks run one after another and the guard allows one run at a time, so no two
+records get the same number within a brand.
 
 ### `TEKCO_AnonymizationAuditLog__c`
 

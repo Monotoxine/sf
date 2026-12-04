@@ -10,7 +10,7 @@
  *   EMAIL_PLUS_SFID                 - base+SalesforceId@domain
  *   EMAIL_PLUS_SFID_SUBDOMAIN       - base+SalesforceId@domain.country.sandbox
  *   SSN_SEQUENTIAL                  - Sequential digits to configured length
- *   SSN_UNIQUE                      - ANON + 15-character Salesforce Id: unique, never a real number
+ *   SSN_UNIQUE                      - Digits only, numbered per brand: unique within a brand; original length unless TEKCO_SsnLength__c is set
  *   ADDRESS_STREET_RANDOM           - First number replaced by 1-999, derived from the record Id
  *   KEEP                            - No-op: field value is left unchanged
  *   REGEX                           - Configurable find/replace via TEKCO_RegexFind__c / TEKCO_RegexReplace__c
@@ -26,9 +26,9 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
 
     private static final Integer ADDRESS_NUMBER_MAX    = 999;
     private static final Integer SSN_DEFAULT_LENGTH    = 15;
-    private static final String  SSN_UNIQUE_PREFIX     = 'ANON';
 
     public static final String PATTERN_NAME_FIRST_LETTER        = 'NAME_FIRST_LETTER';
+    public static final String PATTERN_SSN_UNIQUE               = 'SSN_UNIQUE';
     public static final String PATTERN_KEEP                     = 'KEEP';
     public static final String PATTERN_DELETE_CONTENT_DOCUMENT  = 'DELETE_CONTENT_DOCUMENT';
     public static final String PATTERN_EMAIL_MESSAGE_LOREM      = 'EMAIL_MESSAGE_LOREM';
@@ -49,6 +49,9 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
         new Map<String, System.Pattern>();
 
     private static Map<Integer, String> ssnSequenceByLength = new Map<Integer, String>();
+
+    private static Map<String, TEKCO_AnonymizationSequence__c> ssnSequenceByBrand;
+    private static Set<String> changedSsnBrands = new Set<String>();
 
     private static System.Pattern compiled(String regex) {
         System.Pattern result = compiledPatterns.get(regex);
@@ -96,7 +99,7 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
                 return applySsnSequential(currentValue, pattern);
             }
             when 'SSN_UNIQUE' {
-                return applySsnUnique(currentValue, record);
+                return applySsnUnique(currentValue, record, pattern);
             }
             when 'ADDRESS_STREET_RANDOM' {
                 return applyAddressStreetNumber(currentValue, record);
@@ -198,9 +201,7 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
     private static String applySsnSequential(String currentValue, TEKCO_AnonymizationPattern__mdt pattern) {
         Integer targetLength = String.isNotBlank(currentValue)
             ? currentValue.trim().length()
-            : (pattern.TEKCO_SsnLength__c != null
-                ? Integer.valueOf(pattern.TEKCO_SsnLength__c)
-                : SSN_DEFAULT_LENGTH);
+            : configuredSsnLength(pattern);
         String cached = ssnSequenceByLength.get(targetLength);
         if (cached != null) return cached;
 
@@ -214,10 +215,54 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
     }
 
     /** SSN_UNIQUE: ANON + the record's 15-character Id; the value is unchanged without an Id. */
-    private static String applySsnUnique(String currentValue, SObject record) {
-        String recordId = getSalesforceId(record);
-        if (String.isBlank(recordId)) return currentValue;
-        return SSN_UNIQUE_PREFIX + recordId.left(15);
+    /**
+     * SSN_UNIQUE: the record's brand's next number, zero-padded to TEKCO_SsnLength__c when it is
+     * set, otherwise to the original length.
+     */
+    private static String applySsnUnique(
+        String currentValue, SObject record, TEKCO_AnonymizationPattern__mdt pattern
+    ) {
+        Integer targetLength = pattern.TEKCO_SsnLength__c != null
+            ? configuredSsnLength(pattern)
+            : currentValue.trim().length();
+        Long next = nextSsnNumber(TEKCO_AnonymizationOrgConfigService.brandOf(record));
+        return String.valueOf(next).leftPad(targetLength, '0');
+    }
+
+    private static Integer configuredSsnLength(TEKCO_AnonymizationPattern__mdt pattern) {
+        return pattern.TEKCO_SsnLength__c != null
+            ? Integer.valueOf(pattern.TEKCO_SsnLength__c)
+            : SSN_DEFAULT_LENGTH;
+    }
+
+    /** Takes a brand's next SSN_UNIQUE number; it is kept only once saveSsnSequences() runs. */
+    private static Long nextSsnNumber(String brand) {
+        if (ssnSequenceByBrand == null) {
+            ssnSequenceByBrand = new Map<String, TEKCO_AnonymizationSequence__c>();
+            for (TEKCO_AnonymizationSequence__c sequence : [
+                SELECT Id, Name, TEKCO_NextValue__c FROM TEKCO_AnonymizationSequence__c
+            ]) {
+                ssnSequenceByBrand.put(sequence.Name, sequence);
+            }
+        }
+        TEKCO_AnonymizationSequence__c sequence = ssnSequenceByBrand.get(brand);
+        if (sequence == null) {
+            sequence = new TEKCO_AnonymizationSequence__c(Name = brand);
+            ssnSequenceByBrand.put(brand, sequence);
+        }
+        Long next = sequence.TEKCO_NextValue__c == null ? 1 : sequence.TEKCO_NextValue__c.longValue();
+        sequence.TEKCO_NextValue__c = next + 1;
+        changedSsnBrands.add(brand);
+        return next;
+    }
+
+    /** Saves the per-brand numbers taken since the last save. A preview never calls it. */
+    public static void saveSsnSequences() {
+        if (changedSsnBrands.isEmpty()) return;
+        List<TEKCO_AnonymizationSequence__c> changed = new List<TEKCO_AnonymizationSequence__c>();
+        for (String brand : changedSsnBrands) changed.add(ssnSequenceByBrand.get(brand));
+        Database.upsert(changed, true, AccessLevel.SYSTEM_MODE);
+        changedSsnBrands.clear();
     }
 
     /** REGEX: configurable find/replace; the value is unchanged if the regex is invalid. */

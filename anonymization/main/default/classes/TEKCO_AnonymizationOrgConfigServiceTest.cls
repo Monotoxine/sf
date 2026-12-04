@@ -179,6 +179,32 @@ private class TEKCO_AnonymizationOrgConfigServiceTest {
     }
 
     @isTest
+    static void brandOf_readsThePicklistOrFallsBackToNoBrand() {
+        TEKCO_AnonymizationOrgConfigService.setConfigForTest(tekcoModeConfig());
+
+        System.assertEquals('BR_VIT',
+            TEKCO_AnonymizationOrgConfigService.brandOf(new Account(TEKCO_Brand__c = 'BR_VIT')));
+        System.assertEquals(TEKCO_AnonymizationOrgConfigService.NO_BRAND,
+            TEKCO_AnonymizationOrgConfigService.brandOf(new Account()));
+        System.assertEquals(TEKCO_AnonymizationOrgConfigService.NO_BRAND,
+            TEKCO_AnonymizationOrgConfigService.brandOf(new AsyncApexJob()),
+            'An object without brand field is numbered under (No brand)');
+    }
+
+    @isTest
+    static void brandFieldPath_brandObjectModeNeedsTheLookup() {
+        TEKCO_AnonymizationOrgConfigService.OrgConfig cfg = tekcoModeConfig();
+        cfg.brandObjectApiName       = 'ALH_Brand__c';
+        cfg.brandCodeField           = 'Name';
+        cfg.brandLookupFieldOnRecord = 'No_Such_Lookup__r';
+        TEKCO_AnonymizationOrgConfigService.setConfigForTest(cfg);
+
+        System.assertEquals(null, TEKCO_AnonymizationOrgConfigService.brandFieldPath('Account'));
+        System.assertEquals(TEKCO_AnonymizationOrgConfigService.NO_BRAND,
+            TEKCO_AnonymizationOrgConfigService.brandOf(new Account()));
+    }
+
+    @isTest
     static void buildBrandCondition_nullWhenObjectCarriesNoBrandField() {
         TEKCO_AnonymizationOrgConfigService.setConfigForTest(tekcoModeConfig());
 

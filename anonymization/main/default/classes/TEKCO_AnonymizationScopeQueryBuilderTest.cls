@@ -178,6 +178,20 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
     }
 
     @isTest
+    static void buildFieldSelection_ssnUniqueReadsTheBrand() {
+        usePicklistBrandOrgConfig();
+
+        TEKCO_AnonymizationScopeQueryBuilder.FieldSelection selection =
+            TEKCO_AnonymizationScopeQueryBuilder.buildFieldSelection(
+                'Account',
+                new List<TEKCO_AnonymizationFieldConfig__mdt>{ config('Account', 'Phone', 'SSN_UNIQUE') },
+                null
+            );
+
+        System.assert(selection.fields.contains('TEKCO_Brand__c'), 'The brand picks the numbering');
+    }
+
+    @isTest
     static void buildFieldScopeQuery_withoutBrandsHasNoWhereClause() {
         useNeutralOrgConfig();
 

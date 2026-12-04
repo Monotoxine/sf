@@ -515,9 +515,11 @@ File and history deletions have their own counters and are not folded into Proce
 
 **Steps**: launch the identical scope a second time.
 
-**Expected**: `Success` with **Processed = 0**. A field is only written when the anonymized value
-differs from the current one, and every pattern, `ADDRESS_STREET_RANDOM` and `SSN_UNIQUE` included,
-computes the same value on a second run.
+**Expected**: `Success`, with **Processed** equal to the patients that have an SSN, and 0 for
+every other object. A field is only written when the anonymized value differs from the current
+one; every pattern computes the same value on a second run, `ADDRESS_STREET_RANDOM` included,
+except `SSN_UNIQUE`, which gives each patient its brand's next number. Check that the SSNs keep
+their length and that no two patients of a brand share one.
 
 ## G5 — The audit log is complete
 

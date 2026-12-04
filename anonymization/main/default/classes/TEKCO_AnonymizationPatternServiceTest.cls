@@ -340,41 +340,70 @@ private class TEKCO_AnonymizationPatternServiceTest {
         System.assertEquals(short5, short5Again, 'Meme longueur : meme suite, servie par le cache');
     }
 
-    @isTest
-    static void ssnUnique_isPrefixPlusTheRecordId() {
-        Account acc = new Account(Id = '001000000000001AAA');
-        String result = TEKCO_AnonymizationPatternService.applyPattern(
-            'SSN_UNIQUE', '12345678901', acc, activePattern('SSN_UNIQUE')
+    private static String ssnUnique(String currentValue, String brand, TEKCO_AnonymizationPattern__mdt pattern) {
+        return TEKCO_AnonymizationPatternService.applyPattern(
+            'SSN_UNIQUE', currentValue, new Account(TEKCO_Brand__c = brand), pattern
         );
-        System.assertEquals('ANON001000000000001', result);
-        System.assert(result.length() <= 20, 'Fits ACCCO_SocialSecurityNumber__pc');
+    }
+
+    private static void usePicklistBrandOrgConfig() {
+        TEKCO_AnonymizationOrgConfigService.OrgConfig cfg = new TEKCO_AnonymizationOrgConfigService.OrgConfig();
+        cfg.functionalIdField = 'TEKCO_FunctionalId__c';
+        TEKCO_AnonymizationOrgConfigService.setConfigForTest(cfg);
     }
 
     @isTest
-    static void ssnUnique_differsPerRecordAndIgnoresTheOriginalValue() {
+    static void ssnUnique_numbersEachBrandFromOneWithTheOriginalLength() {
+        usePicklistBrandOrgConfig();
         TEKCO_AnonymizationPattern__mdt pattern = activePattern('SSN_UNIQUE');
-        String first = TEKCO_AnonymizationPatternService.applyPattern(
-            'SSN_UNIQUE', '30123456', new Account(Id = '001000000000001AAA'), pattern
-        );
-        String second = TEKCO_AnonymizationPatternService.applyPattern(
-            'SSN_UNIQUE', '30123456', new Account(Id = '001000000000002AAA'), pattern
-        );
-        String again = TEKCO_AnonymizationPatternService.applyPattern(
-            'SSN_UNIQUE', first, new Account(Id = '001000000000001AAA'), pattern
-        );
-        System.assertNotEquals(first, second, 'Two patients with the same SSN get different values');
-        System.assertEquals(first, again, 'A second run gives the same value, so nothing is rewritten');
+
+        System.assertEquals('00000000001', ssnUnique('12345678901', 'BR_VIT', pattern));
+        System.assertEquals('00000000002', ssnUnique('98765432109', 'BR_VIT', pattern));
+        System.assertEquals('00000001', ssnUnique('30123456', 'AR_VIT', pattern),
+            'Each brand has its own numbering');
+        System.assertEquals('000001', ssnUnique('123-45', null, pattern),
+            'Digits only, and a record without brand is numbered under (No brand)');
     }
 
     @isTest
-    static void ssnUnique_blankOrNoId_isLeftUnchanged() {
+    static void ssnUnique_configuredLengthOverridesTheOriginalOne() {
+        usePicklistBrandOrgConfig();
         TEKCO_AnonymizationPattern__mdt pattern = activePattern('SSN_UNIQUE');
-        System.assertEquals(null, TEKCO_AnonymizationPatternService.applyPattern(
-            'SSN_UNIQUE', null, new Account(Id = '001000000000001AAA'), pattern
-        ));
-        System.assertEquals('12345678901', TEKCO_AnonymizationPatternService.applyPattern(
-            'SSN_UNIQUE', '12345678901', new Account(), pattern
-        ));
+        pattern.TEKCO_SsnLength__c = 11;
+
+        System.assertEquals('00000000001', ssnUnique('ANON001000000000001', 'BR_VIT', pattern));
+        System.assertEquals('00000000002', ssnUnique('30123456', 'BR_VIT', pattern));
+    }
+
+    @isTest
+    static void ssnUnique_continuesTheSavedNumberingAndSavesOnlyOnRequest() {
+        usePicklistBrandOrgConfig();
+        insert new TEKCO_AnonymizationSequence__c(Name = 'BR_VIT', TEKCO_NextValue__c = 41);
+        TEKCO_AnonymizationPattern__mdt pattern = activePattern('SSN_UNIQUE');
+
+        System.assertEquals('00000000041', ssnUnique('12345678901', 'BR_VIT', pattern));
+        System.assertEquals('00000001', ssnUnique('30123456', 'AR_VIT', pattern));
+        System.assertEquals(41, TEKCO_AnonymizationSequence__c.getInstance('BR_VIT').TEKCO_NextValue__c,
+            'Nothing is saved before saveSsnSequences, so a preview leaves the numbering alone');
+
+        TEKCO_AnonymizationPatternService.saveSsnSequences();
+
+        Map<String, Decimal> nextByBrand = new Map<String, Decimal>();
+        for (TEKCO_AnonymizationSequence__c sequence : [
+            SELECT Name, TEKCO_NextValue__c FROM TEKCO_AnonymizationSequence__c
+        ]) {
+            nextByBrand.put(sequence.Name, sequence.TEKCO_NextValue__c);
+        }
+        System.assertEquals(42, nextByBrand.get('BR_VIT'));
+        System.assertEquals(2, nextByBrand.get('AR_VIT'), 'A new brand gets its row');
+    }
+
+    @isTest
+    static void ssnUnique_blankIsLeftUnchanged() {
+        usePicklistBrandOrgConfig();
+        System.assertEquals(null, ssnUnique(null, 'BR_VIT', activePattern('SSN_UNIQUE')));
+        TEKCO_AnonymizationPatternService.saveSsnSequences();
+        System.assertEquals(0, [SELECT COUNT() FROM TEKCO_AnonymizationSequence__c]);
     }
 
     @isTest

@@ -3,8 +3,12 @@
      also in package-architecture-v2.xml; deploy it with destructiveChanges-architecture-v2.xml as
      post-destructive changes and ~-ignore-warnings.
 
-     - SSN_UNIQUE: ANON + the record's 15-character Id. Unique per patient, so a duplicate rule on
-       the SSN does not block it, and never a real number. The two TEKCO SSN configs use it.
+     - SSN_UNIQUE: digits only, the length of the original value, numbered per brand from the
+       TEKCO_AnonymizationSequence__c custom setting (one row per brand, created by the runs).
+       Unique within a brand, so the duplicate rules (BR, AR, NL) and the Austrian trigger do not
+       block it, and Brazil's 11-digit validation rule is met. When TEKCO_SsnLength__c is set on
+       the pattern record, every value takes that length: set it to 11 for a Brazil run over the
+       earlier ANON + Id values, then empty it. The two TEKCO SSN configs use it.
      - ADDRESS_STREET_RANDOM: the street number is replaced by one derived from the record Id, so a
        second pass or a second run leaves it as it is.
      - The four Contact configs: no record type, and IsPersonAccount = false, so they cover every
@@ -61,7 +65,8 @@
         <members>TEKCO_FieldHistoryDeleteService</members>
         <name>ApexClass</name>
     </types>
-    <types>        <members>TEKCO_AnonymizationPattern.ADDRESS_STREET_RANDOM</members>
+    <types>
+        <members>TEKCO_AnonymizationPattern.ADDRESS_STREET_RANDOM</members>
         <members>TEKCO_AnonymizationPattern.EMAIL_MESSAGE_DELETE</members>
         <members>TEKCO_AnonymizationPattern.SSN_UNIQUE</members>
         <members>TEKCO_AnonymizationFieldConfig.Case_EmailMessage</members>
@@ -81,7 +86,12 @@
     </types>
     <types>
         <members>TEKCO_AnonymizationAuditLog__c.TEKCO_BypassSnapshot__c</members>
+        <members>TEKCO_AnonymizationSequence__c.TEKCO_NextValue__c</members>
         <name>CustomField</name>
+    </types>
+    <types>
+        <members>TEKCO_AnonymizationSequence__c</members>
+        <name>CustomObject</name>
     </types>
     <types>
         <members>TEKCO_AnonymizationAdmin</members>

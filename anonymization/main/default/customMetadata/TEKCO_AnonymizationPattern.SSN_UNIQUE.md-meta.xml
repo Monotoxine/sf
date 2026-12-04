@@ -8,7 +8,7 @@
     </values>
     <values>
         <field>TEKCO_Description__c</field>
-        <value xsi:type="xsd:string">Replace with ANON + the record&apos;s 15-character Salesforce Id (e.g. &quot;ANON001G500001WaVK9&quot;). Unique per record, the same on every run, and never a real number. An empty value stays empty.</value>
+        <value xsi:type="xsd:string">Next number of the record&apos;s brand, zero-padded to the original length, or to TEKCO_SsnLength__c when set (e.g. 00000001234). Digits only, unique within a brand. An empty value stays empty.</value>
     </values>
     <values>
         <field>TEKCO_ExternalIdField__c</field>

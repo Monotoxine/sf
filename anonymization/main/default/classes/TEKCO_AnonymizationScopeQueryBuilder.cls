@@ -57,6 +57,11 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
                 }
             }
 
+            if (patternType == TEKCO_AnonymizationPatternService.PATTERN_SSN_UNIQUE) {
+                String brandPath = TEKCO_AnonymizationOrgConfigService.brandFieldPath(objectApiName);
+                if (brandPath != null) selection.fields.add(brandPath);
+            }
+
             if (TEKCO_AnonymizationConfigSelector.isRecordTypeScoped(fc)) {
                 selection.needsRecordTypeId = true;
             }

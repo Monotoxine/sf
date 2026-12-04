@@ -76,7 +76,7 @@ sf project deploy start --manifest anonymization/manifest/package.xml --target-o
 ```
 
 `package.xml` is the source of truth for what the package contains — 35 Apex classes
-(20 production, 15 test), the LWC bundle, the four objects with their fields, the custom
+(20 production, 15 test), the LWC bundle, the five objects with their fields, the custom
 permission, the permission set, the tab, and every Custom Metadata record. Read the manifest
 rather than a list in a document: a list here would go stale, and one already did.
 
@@ -126,7 +126,7 @@ has v2 needs only that, not the whole package. Every component in it is also in
 
 | Change | What it fixes |
 |---|---|
-| `SSN_UNIQUE` pattern, used by the patient and individual SSN configs | `SSN_SEQUENTIAL` gave every patient the same SSN, so a duplicate rule on the SSN blocked the update |
+| `SSN_UNIQUE` pattern, used by the patient and individual SSN configs: digits only, the original length, numbered per brand (`TEKCO_AnonymizationSequence__c`) | `SSN_SEQUENTIAL` gave every patient the same SSN, so a duplicate rule on the SSN blocked the update; the first `SSN_UNIQUE` (`ANON` + Id) broke Brazil's 11-digit validation rule on every later save |
 | `ADDRESS_STREET_RANDOM` derives the street number from the record Id | the number moved on every pass and every run |
 | The four `Contact_*` configs: no record type, `IsPersonAccount = false` | person-account Contacts were anonymized twice, once through their Account |
 | By ID applies the child configs' additional filter | By ID picked up person-account Contacts despite that filter |
@@ -520,7 +520,7 @@ Behaviour is driven entirely by Custom Metadata, from **Setup → Custom Metadat
 | `EMAIL_PLUS_SFID_SUBDOMAIN` | Idem, with the sandbox subdomain appended. |
 | `PHONE_MASK` | Keeps the first 4 characters, zeroes the rest. |
 | `SSN_SEQUENTIAL` | Sequential digits of the same length as the source. Every record gets the same value, so a duplicate rule on the SSN blocks it. |
-| `SSN_UNIQUE` | `ANON` + the record's 15-character Id, e.g. `ANON001G500001WaVK9` (19 characters). Unique per record, the same on every run, and never a real number in any country. The TEKCO patient and individual SSN rules use it. |
+| `SSN_UNIQUE` | The next number of the record's brand, zero-padded to the original length: an 11-character SSN becomes e.g. `00000001234`. Digits only, unique within a brand. Each run gives new numbers. When `TEKCO_SsnLength__c` is set on the pattern record, every value takes that length instead: set it to 11 before a Brazil run whose SSNs still hold the earlier `ANON` + Id format (19 characters), and empty it afterwards. The TEKCO patient and individual SSN rules use it. See *SSN rules in the orgs* below. |
 | `ADDRESS_STREET_RANDOM` | Replaces the first number with one from 1 to 999 derived from the record's Id, e.g. `12 rue de la Paix` → `347 rue de la Paix`. The same record always gets the same number. |
 | `LOREM_IPSUM` | Replaces the whole value with Lorem Ipsum. |
 | `CLEAR` | Empties the field. |
@@ -544,7 +544,7 @@ before it existed, nothing did.
 | `TEKCO_IsActive__c` | Must be checked for the pattern to be usable. |
 | `TEKCO_BaseEmail__c` | Base address for `EMAIL_PLUS_*`. e.g. `sf_sap@airliquide.com.invalid` |
 | `TEKCO_ExternalIdField__c` | Field used as the external identifier. |
-| `TEKCO_SsnLength__c` | Target length for `SSN_SEQUENTIAL` when the source is blank. |
+| `TEKCO_SsnLength__c` | `SSN_UNIQUE`: when set, the length of every value, instead of the original one. `SSN_SEQUENTIAL`: target length when the source is blank. |
 | `TEKCO_RegexFind__c` | Expression to match. Blank = replace the whole value. |
 | `TEKCO_RegexReplace__c` | Replacement. Supports capture groups `$1`, `$2`. |
 
@@ -711,6 +711,32 @@ The sandbox guard, the concurrency refusal and the automation bypass all apply e
 the By Criteria tab — it is the same launch path.
 
 ---
+
+### SSN rules in the orgs
+
+`SSN_UNIQUE` was shaped to pass every rule on `ACCCO_SocialSecurityNumber__pc` (Text 20) found in
+AmerUAT, EmeaUAT, ApacUAT and FrUAT, so users can still save the patients after a run:
+
+| Brand / country | Org | Rule | Requires |
+|---|---|---|---|
+| BR_VIT | all | Validation rule `CUSBR_NumericSocialSecNumber`, on every save | exactly 11 digits |
+| BR_VIT | all | Validation rule `CUSBR_RequiredSocialSecNumber` | a value |
+| Brazil | all | Trigger `BRA_SM_Account`, only when the SSN changes | CPF check digits |
+| Brazil | AMER | Duplicate rule `TEKBR_AccountsWithIdenticalSocialSecurityNumber` (Block) | unique |
+| AR_VIT | AMER | Duplicate rule `CUSCO_SSNARGDuplicateRule` (Block) | unique |
+| NL_VIT | EMEA | Duplicate rule `CXNL_Duplicate_Patient_Rule` (Block), validation rule `PASNL_SocialSecurityNumberRequired` | unique, a value |
+| Austria | all | Trigger `AUT_SM_Account`, only when the SSN changes | unique |
+| France, except FR_VIT | FR | Validation rule `ACCDI_SSNMustIncludeOnlyDigits` | NIR structure; **inactive** |
+
+Digits only and the original length meet the Brazilian rule; numbering per brand meets the
+duplicate rules and the Austrian trigger. The CPF trigger is bypassed during a run and checks
+nothing afterwards unless a user changes the SSN. If the French rule were activated, France
+would need its own format.
+
+The numbering lives in the `TEKCO_AnonymizationSequence__c` list custom setting, one row per
+brand code (`(No brand)` for records without brand), created by the first run that meets the
+brand. A preview shows the next numbers without taking them. Deleting a row restarts that
+brand at 1, which can collide with values already given.
 
 ## 15. Known limitations
 

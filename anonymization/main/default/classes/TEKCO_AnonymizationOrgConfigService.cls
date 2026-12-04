@@ -206,28 +206,49 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
 
     public static String buildBrandCondition(String objectApiName, List<String> selectedBrands) {
         if (selectedBrands == null || selectedBrands.isEmpty()) return null;
-        OrgConfig cfg = getConfig();
         List<String> brands = realBrands(selectedBrands);
         Boolean noBrand = selectedBrands.contains(NO_BRAND);
 
-        if (cfg.usesBrandObject()) {
-            if (String.isBlank(cfg.brandLookupFieldOnRecord) || String.isBlank(cfg.brandCodeField)) {
-                return null;
-            }
-            String lookupFieldApiName = cfg.brandLookupFieldOnRecord.replaceAll('__r$', '__c');
-            if (!hasField(objectApiName, lookupFieldApiName)) return null;
-            return valueCondition(
-                cfg.brandLookupFieldOnRecord + '.' + cfg.brandCodeField, lookupFieldApiName, brands, noBrand
-            );
+        String brandPath = brandFieldPath(objectApiName);
+        if (brandPath != null) {
+            String nullField = brandPath.contains('.')
+                ? brandPath.substringBefore('.').replaceAll('__r$', '__c')
+                : brandPath;
+            return valueCondition(brandPath, nullField, brands, noBrand);
         }
-
-        if (hasField(objectApiName, BRAND_FIELD)) {
-            return valueCondition(BRAND_FIELD, BRAND_FIELD, brands, noBrand);
-        }
+        if (getConfig().usesBrandObject()) return null;
         if (hasField(objectApiName, 'TEKCO_Country__c')) {
             return valueCondition('TEKCO_Country__c', 'TEKCO_Country__c', getCountriesForBrands(brands), noBrand);
         }
         return null;
+    }
+
+    public static String brandFieldPath(String objectApiName) {
+        OrgConfig cfg = getConfig();
+        if (cfg.usesBrandObject()) {
+            if (String.isBlank(cfg.brandLookupFieldOnRecord) || String.isBlank(cfg.brandCodeField)) return null;
+            String lookupFieldApiName = cfg.brandLookupFieldOnRecord.replaceAll('__r$', '__c');
+            if (!hasField(objectApiName, lookupFieldApiName)) return null;
+            return cfg.brandLookupFieldOnRecord + '.' + cfg.brandCodeField;
+        }
+        return hasField(objectApiName, BRAND_FIELD) ? BRAND_FIELD : null;
+    }
+
+    public static String brandOf(SObject record) {
+        String brandPath = brandFieldPath(String.valueOf(record.getSObjectType()));
+        if (brandPath == null) return NO_BRAND;
+        Object value;
+        try {
+            SObject holder = record;
+            List<String> parts = brandPath.split('\\.');
+            for (Integer i = 0; i < parts.size() - 1 && holder != null; i++) {
+                holder = holder.getSObject(parts[i]);
+            }
+            value = holder == null ? null : holder.get(parts[parts.size() - 1]);
+        } catch (SObjectException e) {
+            value = null;
+        }
+        return value == null || String.isBlank(String.valueOf(value)) ? NO_BRAND : String.valueOf(value);
     }
 
     public static final String NO_RECORD_CONDITION = 'Id = null';

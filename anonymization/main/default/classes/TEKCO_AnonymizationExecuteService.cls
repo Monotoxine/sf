@@ -89,6 +89,7 @@ public inherited sharing class TEKCO_AnonymizationExecuteService {
             if (outcome.toDelete)      recordsToDelete.add(record);
             else if (outcome.modified) recordsToUpdate.add(record);
         }
+        TEKCO_AnonymizationPatternService.saveSsnSequences();
 
         if (!recordsToUpdate.isEmpty()) {
             for (Database.SaveResult sr : Database.update(recordsToUpdate, false)) {
