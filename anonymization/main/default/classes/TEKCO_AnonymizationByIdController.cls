@@ -120,7 +120,7 @@ public with sharing class TEKCO_AnonymizationByIdController {
         TEKCO_AnonymizationOrgConfigService.assertIsSandbox();
 
         if (rawIds == null || rawIds.isEmpty()) {
-            throw new AuraHandledException('No IDs provided.');
+            throw TEKCO_AnonymizationGuard.rejection('No IDs provided.');
         }
 
         List<String> parseErrors = new List<String>();
@@ -134,7 +134,7 @@ public with sharing class TEKCO_AnonymizationByIdController {
         }
 
         if (directIdsByObject.isEmpty()) {
-            throw new AuraHandledException('No valid Salesforce IDs found.'
+            throw TEKCO_AnonymizationGuard.rejection('No valid Salesforce IDs found.'
                 + (parseErrors.isEmpty() ? '' : ' Invalid: ' + String.join(parseErrors, ', ')));
         }
 
@@ -162,7 +162,7 @@ public with sharing class TEKCO_AnonymizationByIdController {
         }
 
         if (allIdsByObject.isEmpty()) {
-            throw new AuraHandledException(
+            throw TEKCO_AnonymizationGuard.rejection(
                 'No active anonymization configurations found for the provided records.'
             );
         }
@@ -170,7 +170,7 @@ public with sharing class TEKCO_AnonymizationByIdController {
         Integer resolvedCount = 0;
         for (List<Id> ids : allIdsByObject.values()) resolvedCount += ids.size();
         if (resolvedCount > MAX_BY_ID_RECORDS) {
-            throw new AuraHandledException(
+            throw TEKCO_AnonymizationGuard.rejection(
                 resolvedCount + ' records resolved (parents and children), maximum '
                 + MAX_BY_ID_RECORDS + '. Narrow the ID list, or use the By Criteria tab for a '
                 + 'scope of this size.'
@@ -408,7 +408,7 @@ public with sharing class TEKCO_AnonymizationByIdController {
     ) {
         TEKCO_AnonymizationGuard.assertCanAnonymize();
         if (rawIds == null || rawIds.isEmpty() || String.isBlank(objectApiName)) {
-            throw new AuraHandledException('Provide at least one ID and an object to preview.');
+            throw TEKCO_AnonymizationGuard.rejection('Provide at least one ID and an object to preview.');
         }
         try {
             List<String> ignoredErrors = new List<String>();
@@ -427,7 +427,7 @@ public with sharing class TEKCO_AnonymizationByIdController {
         } catch (AuraHandledException e) {
             throw e;
         } catch (Exception e) {
-            throw new AuraHandledException('Preview failed: ' + e.getMessage());
+            throw TEKCO_AnonymizationGuard.rejection('Preview failed: ' + e.getMessage());
         }
     }
 

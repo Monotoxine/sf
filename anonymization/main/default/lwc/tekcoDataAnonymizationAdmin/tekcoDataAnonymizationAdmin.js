@@ -50,6 +50,29 @@ function recordTypesOf(cfg) {
 
 const SAMPLE_SIZE = 1;
 
+function rememberChoices(configs, untickedKeys, historyOffKeys) {
+    configs.forEach(cfg => {
+        if (cfg.enabled) untickedKeys.delete(cfg.configKey);
+        else untickedKeys.add(cfg.configKey);
+        if (cfg.originalDeleteHistory) {
+            if (cfg.deleteHistory) historyOffKeys.delete(cfg.configKey);
+            else historyOffKeys.add(cfg.configKey);
+        }
+    });
+}
+
+function mapFieldConfig(cfg, untickedKeys, historyOffKeys) {
+    return {
+        ...cfg,
+        configKey:             cfg.developerName,
+        recordTypeLabel:       recordTypesOf(cfg).join(', '),
+        enabled:               !untickedKeys.has(cfg.developerName),
+        deleteHistory:         cfg.deleteHistory === true && !historyOffKeys.has(cfg.developerName),
+        originalDeleteHistory: cfg.deleteHistory === true,
+        isContentDoc:          cfg.patternType === 'DELETE_CONTENT_DOCUMENT'
+    };
+}
+
 function mapSampleResult(result) {
     const rows = (result.rows || []).map((r, index) => ({
         ...r,
@@ -108,6 +131,8 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     _pendingDisabledHistoryFields = [];
     _untickedKeys                 = new Set();
     _historyOffKeys               = new Set();
+    _byIdUntickedKeys             = new Set();
+    _byIdHistoryOffKeys           = new Set();
     _auditTimer   = null;
 
     @track configFindings   = [];
@@ -189,15 +214,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
         this.isLoading = true;
         getFieldConfigs({ selectedObjects: this.selectedObjects.length > 0 ? this.selectedObjects : null })
             .then(configs => {
-                this.fieldConfigs = configs.map(cfg => ({
-                    ...cfg,
-                    configKey:             cfg.developerName,
-                    recordTypeLabel:       recordTypesOf(cfg).join(', '),
-                    deleteHistory:         cfg.deleteHistory && !this._historyOffKeys.has(cfg.developerName),
-                    enabled:               !this._untickedKeys.has(cfg.developerName),
-                    originalDeleteHistory: cfg.deleteHistory,
-                    isContentDoc:          cfg.patternType === 'DELETE_CONTENT_DOCUMENT'
-                }));
+                this.fieldConfigs = configs.map(cfg => mapFieldConfig(cfg, this._untickedKeys, this._historyOffKeys));
                 this.isLoading = false;
             })
             .catch(err => { this.showError('Failed to load field configs', err); this.isLoading = false; });
@@ -240,7 +257,10 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
             this.resetSample();
             this.isLoadingPreview = false;
         })
-        .catch(() => { this.isLoadingPreview = false; });
+        .catch(err => {
+            this.errorMessage     = extractErrorMessage(err);
+            this.isLoadingPreview = false;
+        });
     }
 
     loadAuditLogs() {
@@ -261,16 +281,12 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
         this.selectedBrands = event.detail.value;
         this.brandScopeNote = null;
     }
-    /** Keeps the user's ticks for rules the field table no longer shows. */
     rememberChoices() {
-        this.fieldConfigs.forEach(cfg => {
-            if (cfg.enabled) this._untickedKeys.delete(cfg.configKey);
-            else this._untickedKeys.add(cfg.configKey);
-            if (cfg.originalDeleteHistory) {
-                if (cfg.deleteHistory) this._historyOffKeys.delete(cfg.configKey);
-                else this._historyOffKeys.add(cfg.configKey);
-            }
-        });
+        rememberChoices(this.fieldConfigs, this._untickedKeys, this._historyOffKeys);
+    }
+
+    rememberByIdChoices() {
+        rememberChoices(this.byIdFieldConfigs, this._byIdUntickedKeys, this._byIdHistoryOffKeys);
     }
 
     handleObjectChange(event) {
@@ -352,7 +368,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
             this.sampleWarnings = mapped.warnings;
             this.isLoadingSample = false;
         }, err => {
-            this.showError('Sample preview failed', err);
+            this.errorMessage    = extractErrorMessage(err);
             this.isLoadingSample = false;
         });
     }
@@ -499,6 +515,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     handleByIdInputChange(event) {
         this.byIdRawInput      = event.target.value;
         this.byIdResolveResult = null;
+        this.rememberByIdChoices();
         this.byIdFieldConfigs  = [];
         this.byIdErrorMessage  = '';
     }
@@ -508,6 +525,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
         if (!ids.length) return;
         this.isByIdResolving   = true;
         this.byIdResolveResult = null;
+        this.rememberByIdChoices();
         this.byIdFieldConfigs  = [];
         this.byIdErrorMessage  = '';
         resolveIds({
@@ -523,7 +541,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
                 if (result.totalValid > 0) this._loadByIdFieldConfigs(result);
             })
             .catch(err => {
-                this.byIdErrorMessage = err?.body?.message ?? err?.message ?? 'Unknown error';
+                this.byIdErrorMessage = extractErrorMessage(err);
                 this.isByIdResolving  = false;
             });
     }
@@ -538,15 +556,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
 
         getFieldConfigs({ selectedObjects: objects })
             .then(configs => {
-                this.byIdFieldConfigs = configs.map(cfg => ({
-                    ...cfg,
-                    configKey:             cfg.developerName,
-                    recordTypeLabel:       recordTypesOf(cfg).join(', '),
-                    enabled:               true,
-                    deleteHistory:         cfg.deleteHistory !== false,
-                    originalDeleteHistory: cfg.deleteHistory !== false,
-                    isContentDoc:          cfg.patternType === 'DELETE_CONTENT_DOCUMENT'
-                }));
+                this.byIdFieldConfigs = configs.map(cfg => mapFieldConfig(cfg, this._byIdUntickedKeys, this._byIdHistoryOffKeys));
             })
             .catch(() => { this.byIdFieldConfigs = []; });
     }
@@ -654,14 +664,16 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
         const childSummary = (result?.childObjects?.length)
             ? result.childObjects.map(o => `${o.objectApiName} (${o.recordCount})`).join(', ') : '—';
         const brandSummary = (result?.brands?.length) ? result.brands.join(', ') : '—';
-        const excluded = this.byIdFieldConfigs.filter(c => !c.enabled);
+        const excluded   = this.byIdFieldConfigs.filter(c => !c.enabled).map(c => c.configKey);
+        const noHistory  = this.byIdFieldConfigs.filter(c => c.enabled && c.originalDeleteHistory && !c.deleteHistory && !c.isContentDoc).map(c => c.configKey);
 
         this.byIdConfirmSummaryLines = [
             { key: 'total',    label: 'Total valid records', value: String(result?.totalValid ?? 0) },
             { key: 'brands',   label: 'Brands (detected)',   value: brandSummary },
             { key: 'direct',   label: 'Direct objects',      value: directSummary },
             { key: 'children', label: 'Resolved children',   value: childSummary },
-            { key: 'excluded', label: 'Excluded fields',     value: excluded.length ? excluded.map(c => c.fieldApiName).join(', ') : 'none' }
+            { key: 'excluded', label: 'Excluded Fields',     value: excluded.length ? excluded.join(', ') : 'none' },
+            { key: 'history',  label: 'History Disabled',    value: noHistory.length ? noHistory.join(', ') : 'none' }
         ];
         this.showByIdConfirmPanel = true;
     }
@@ -674,7 +686,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
         this.byIdErrorMessage     = '';
         const ids = this._parseByIdInput();
         const excludedFields  = this.byIdFieldConfigs.filter(c => !c.enabled).map(c => c.configKey);
-        const noHistoryFields = this.byIdFieldConfigs.filter(c => c.enabled && !c.deleteHistory && !c.isContentDoc).map(c => c.configKey);
+        const noHistoryFields = this.byIdFieldConfigs.filter(c => c.enabled && c.originalDeleteHistory && !c.deleteHistory && !c.isContentDoc).map(c => c.configKey);
         startAnonymizationByIds({
             rawIds:          ids,
             resolveMode:     this.byIdResolveMode,
