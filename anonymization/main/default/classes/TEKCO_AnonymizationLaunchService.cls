@@ -1,7 +1,5 @@
 public with sharing class TEKCO_AnonymizationLaunchService {
 
-    private static final String PATTERN_DELETE_CONTENT_DOCUMENT = 'DELETE_CONTENT_DOCUMENT';
-
     public class LaunchRequest {
         /** false = scoped by criteria, true = scoped by an explicit ID list. */
         public Boolean byId = false;
@@ -52,7 +50,7 @@ public with sharing class TEKCO_AnonymizationLaunchService {
                 retainedByObject.get(objectApiName).add(config);
             }
 
-            if (config.TEKCO_PatternType__c == PATTERN_DELETE_CONTENT_DOCUMENT) {
+            if (config.TEKCO_PatternType__c == TEKCO_AnonymizationPatternService.PATTERN_DELETE_CONTENT_DOCUMENT) {
                 contentDocConfigs.add(config);
                 continue;
             }
@@ -115,8 +113,10 @@ public with sharing class TEKCO_AnonymizationLaunchService {
                 TEKCO_TriggeredBy__c   = UserInfo.getUserId(),
                 TEKCO_BrandFilter__c   = request.brandFilterLabel,
                 TEKCO_ObjectApiName__c = request.objectsLabel,
-                TEKCO_Status__c        = 'Running',
-                TEKCO_RunMode__c       = request.byId ? 'BY_ID' : 'BY_CRITERIA',
+                TEKCO_Status__c        = TEKCO_AnonymizationAuditService.STATUS_RUNNING,
+                TEKCO_RunMode__c       = request.byId
+                    ? TEKCO_AnonymizationAuditService.RUN_MODE_BY_ID
+                    : TEKCO_AnonymizationAuditService.RUN_MODE_BY_CRITERIA,
                 TEKCO_BypassSnapshot__c = JSON.serialize(bypassSnapshot),
                 TEKCO_StartTime__c     = Datetime.now()
             );
@@ -132,7 +132,7 @@ public with sharing class TEKCO_AnonymizationLaunchService {
             TEKCO_AnonymizationChainRunner.startNext(ctx);
             return auditLog.Id;
         } catch (Exception e) {
-            restoreQuietly(bypassSnapshot);
+            TEKCO_AnonymizationBypassService.restoreQuietly(bypassSnapshot);
             throw e;
         }
     }
@@ -198,16 +198,7 @@ public with sharing class TEKCO_AnonymizationLaunchService {
         }
     }
 
-    private static void restoreQuietly(
-        TEKCO_AnonymizationBypassService.BypassSnapshot bypassSnapshot
-    ) {
-        try {
-            TEKCO_AnonymizationBypassService.restore(bypassSnapshot);
-        } catch (Exception e) {
-            System.debug(
-                LoggingLevel.ERROR,
-                'Bypass restore failed; flags may remain enabled: ' + e.getMessage()
-            );
-        }
+    public static String labelFor(List<String> values) {
+        return values == null || values.isEmpty() ? 'ALL' : String.join(values, ', ');
     }
 }

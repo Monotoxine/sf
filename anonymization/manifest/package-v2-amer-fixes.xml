@@ -23,6 +23,8 @@
      - A Restore bypass button in Recent Runs does the same repair at once, without a run.
      - A deactivated EmailMessage pattern record stops the deletion, as for any pattern.
      - Case_EmailMessage no longer asks for history deletion: EmailMessage has no field history.
+     - Both tabs show errors on screen, keep their ticks and confirm the same way; the code is
+       tidied (shared constants and helpers, no duplicates), with no change of behaviour.
      - The destructive removes the Contact_Patient_* configs, whose SSN_SEQUENTIAL would overwrite
        SSN_UNIQUE, and the SAMCO_PrescriberPreferences_* configs, which name no existing object.
      (replace ~- with double dashes; XML comments cannot contain them)
@@ -30,8 +32,11 @@
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <types>
         <members>TEKCO_AnonymizationAuditService</members>
+        <members>TEKCO_AnonymizationAuditServiceTest</members>
         <members>TEKCO_AnonymizationByIdController</members>
         <members>TEKCO_AnonymizationBypassService</members>
+        <members>TEKCO_AnonymizationChainRunner</members>
+        <members>TEKCO_AnonymizationConfigSelector</members>
         <members>TEKCO_AnonymizationController</members>
         <members>TEKCO_AnonymizationExecuteService</members>
         <members>TEKCO_AnonymizationExecuteServiceTest</members>
@@ -44,8 +49,15 @@
         <members>TEKCO_AnonymizationPatternService</members>
         <members>TEKCO_AnonymizationPatternServiceTest</members>
         <members>TEKCO_AnonymizationPreviewService</members>
+        <members>TEKCO_AnonymizationRunContext</members>
+        <members>TEKCO_AnonymizationScheduler</members>
+        <members>TEKCO_AnonymizationSchedulerTest</members>
         <members>TEKCO_AnonymizationScopeQueryBuilder</members>
         <members>TEKCO_AnonymizationScopeQueryBuilderTest</members>
+        <members>TEKCO_ContentDocumentBatch</members>
+        <members>TEKCO_ContentDocumentDeleteService</members>
+        <members>TEKCO_FieldHistoryBatch</members>
+        <members>TEKCO_FieldHistoryDeleteService</members>
         <name>ApexClass</name>
     </types>
     <types>        <members>TEKCO_AnonymizationPattern.ADDRESS_STREET_RANDOM</members>

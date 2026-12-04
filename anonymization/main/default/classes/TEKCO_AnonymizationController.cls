@@ -3,7 +3,6 @@
  */
 public with sharing class TEKCO_AnonymizationController {
 
-    private static final String PATTERN_TYPE_DELETE_CONTENT_DOCUMENT  = 'DELETE_CONTENT_DOCUMENT';
 
     @AuraEnabled(cacheable=false)
     public static List<Map<String, String>> getBrands() {
@@ -70,17 +69,9 @@ public with sharing class TEKCO_AnonymizationController {
     @AuraEnabled(cacheable=true)
     public static List<Map<String, String>> getObjects() {
         TEKCO_AnonymizationGuard.assertCanAnonymize();
-        Set<String> objectNames = new Set<String>();
-        for (TEKCO_AnonymizationFieldConfig__mdt fc : [
-            SELECT TEKCO_ObjectApiName__c
-            FROM TEKCO_AnonymizationFieldConfig__mdt
-            WHERE TEKCO_IsActive__c = true
-              AND TEKCO_ObjectApiName__c != null
-        ]) {
-            objectNames.add(fc.TEKCO_ObjectApiName__c);
-        }
-
-        List<String> sortedObjects = new List<String>(objectNames);
+        List<String> sortedObjects = new List<String>(
+            TEKCO_AnonymizationConfigSelector.configuredObjectsByLower().values()
+        );
         sortedObjects.sort();
 
         List<Map<String, String>> options = new List<Map<String, String>>();
@@ -138,9 +129,10 @@ public with sharing class TEKCO_AnonymizationController {
     @AuraEnabled(cacheable=true)
     public static List<FieldConfigDTO> getFieldConfigs(List<String> selectedObjects) {
         TEKCO_AnonymizationGuard.assertCanAnonymize();
-        List<TEKCO_AnonymizationFieldConfig__mdt> fieldConfigRecords;
-        if (selectedObjects == null || selectedObjects.isEmpty()) {
-            fieldConfigRecords = [
+        List<String> objectApiNames = (selectedObjects == null || selectedObjects.isEmpty())
+            ? new List<String>(TEKCO_AnonymizationConfigSelector.configuredObjectsByLower().values())
+            : selectedObjects;
+        List<TEKCO_AnonymizationFieldConfig__mdt> fieldConfigRecords = [
                 SELECT
                     DeveloperName,
                     MasterLabel,
@@ -155,30 +147,12 @@ public with sharing class TEKCO_AnonymizationController {
                     TEKCO_AdditionalFilter__c
                 FROM TEKCO_AnonymizationFieldConfig__mdt
                 WHERE TEKCO_IsActive__c = true
+                  AND TEKCO_ObjectApiName__c IN :objectApiNames
                 ORDER BY TEKCO_ObjectApiName__c, TEKCO_FieldApiName__c
             ];
-        } else {
-            fieldConfigRecords = [
-                SELECT
-                    DeveloperName,
-                    MasterLabel,
-                    TEKCO_ObjectApiName__c,
-                    TEKCO_FieldApiName__c,
-                    TEKCO_PatternType__c,
-                    TEKCO_IsActive__c,
-                    TEKCO_RecordTypeDeveloperName__c,
-                    TEKCO_DeleteHistory__c,
-                    TEKCO_ParentObjectApiName__c,
-                    TEKCO_ParentLookupFieldApiName__c,
-                    TEKCO_AdditionalFilter__c
-                FROM TEKCO_AnonymizationFieldConfig__mdt
-                WHERE TEKCO_IsActive__c = true
-                  AND TEKCO_ObjectApiName__c IN :selectedObjects
-                ORDER BY TEKCO_ObjectApiName__c, TEKCO_FieldApiName__c
-            ];
-        }
 
-        Map<String, TEKCO_AnonymizationPattern__mdt> patternsByType = buildPatternMap();
+        Map<String, TEKCO_AnonymizationPattern__mdt> patternsByType =
+            TEKCO_AnonymizationConfigSelector.buildPatternMap();
         List<FieldConfigDTO> fieldConfigDtos = new List<FieldConfigDTO>();
 
         for (TEKCO_AnonymizationFieldConfig__mdt fieldConfig : fieldConfigRecords) {
@@ -239,7 +213,7 @@ public with sharing class TEKCO_AnonymizationController {
                 : TEKCO_AnonymizationConfigSelector.filterByRecordTypes(allConfigs, selectedRecordTypes)) {
             String obj = fc.TEKCO_ObjectApiName__c;
             totalByObject.put(obj, (totalByObject.get(obj) != null ? totalByObject.get(obj) : 0) + 1);
-            if (fc.TEKCO_PatternType__c == PATTERN_TYPE_DELETE_CONTENT_DOCUMENT) {
+            if (fc.TEKCO_PatternType__c == TEKCO_AnonymizationPatternService.PATTERN_DELETE_CONTENT_DOCUMENT) {
                 contentDocByObject.put(obj, (contentDocByObject.get(obj) != null ? contentDocByObject.get(obj) : 0) + 1);
             }
             if (!configsByObject.containsKey(obj)) {
@@ -275,8 +249,7 @@ public with sharing class TEKCO_AnonymizationController {
             try {
                 List<String> conditions = new List<String>();
                 String brandCondition = TEKCO_AnonymizationScopeQueryBuilder.brandCondition(
-                    objectApiName, selectedBrands,
-                    TEKCO_AnonymizationScopeQueryBuilder.emailMessagePatternOf(configsByObject.get(objectApiName)) != null
+                    objectApiName, selectedBrands, configsByObject.get(objectApiName)
                 );
                 if (brandCondition != null) {
                     conditions.add(brandCondition);
@@ -309,28 +282,7 @@ public with sharing class TEKCO_AnonymizationController {
     @AuraEnabled(cacheable=false)
     public static List<TEKCO_AnonymizationAuditLog__c> getAuditLogs() {
         TEKCO_AnonymizationGuard.assertCanAnonymize();
-        return [
-            SELECT
-                Name,
-                TEKCO_ObjectApiName__c,
-                TEKCO_BrandFilter__c,
-                TEKCO_Status__c,
-                TEKCO_RecordsProcessed__c,
-                TEKCO_RecordsFailed__c,
-                TEKCO_DocumentsDeleted__c,
-                TEKCO_HistoryRecordsDeleted__c,
-                TEKCO_StartTime__c,
-                TEKCO_EndTime__c,
-                TEKCO_JobId__c,
-                TEKCO_RunMode__c,
-                TEKCO_TriggeredBy__r.Name,
-                TEKCO_ErrorMessage__c
-            FROM TEKCO_AnonymizationAuditLog__c
-            WHERE (TEKCO_RunMode__c = 'BY_CRITERIA'
-                   OR (TEKCO_RunMode__c = null AND (NOT TEKCO_BrandFilter__c LIKE 'BY_ID%')))
-            ORDER BY TEKCO_StartTime__c DESC
-            LIMIT 20
-        ];
+        return TEKCO_AnonymizationAuditService.recentLogs(TEKCO_AnonymizationAuditService.RUN_MODE_BY_CRITERIA);
     }
 
     @AuraEnabled
@@ -367,9 +319,7 @@ public with sharing class TEKCO_AnonymizationController {
         request.selectedRecordTypes = selectedRecordTypes;
         if (excludedFields        != null) request.excludedFieldKeys.addAll(excludedFields);
         if (disabledHistoryFields != null) request.disabledHistoryFieldKeys.addAll(disabledHistoryFields);
-        request.brandFilterLabel    = (selectedBrands == null || selectedBrands.isEmpty())
-            ? 'ALL'
-            : String.join(selectedBrands, ', ');
+        request.brandFilterLabel    = TEKCO_AnonymizationLaunchService.labelFor(selectedBrands);
         request.objectsLabel        = String.join(selectedObjects, ', ');
         request.nothingToDoMessage  = 'No active field configurations found for selected scope.';
 
@@ -404,10 +354,6 @@ public with sharing class TEKCO_AnonymizationController {
         } catch (Exception e) {
             throw new AuraHandledException('Preview failed: ' + e.getMessage());
         }
-    }
-
-    private static Map<String, TEKCO_AnonymizationPattern__mdt> buildPatternMap() {
-        return TEKCO_AnonymizationConfigSelector.buildPatternMap();
     }
 
       public class PreviewCountDTO {

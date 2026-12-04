@@ -52,7 +52,7 @@ public inherited sharing class TEKCO_FieldHistoryDeleteService {
         List<SObject> rows, String objectApiName, String parentIdFieldName
     ) {
         Map<Id, String> recordTypeByParentId = new Map<Id, String>();
-        if (!TEKCO_AnonymizationOrgConfigService.hasField(objectApiName, 'recordtypeid')) {
+        if (!TEKCO_AnonymizationOrgConfigService.hasRecordTypes(objectApiName)) {
             return recordTypeByParentId;
         }
         Set<Id> parentIds = new Set<Id>();

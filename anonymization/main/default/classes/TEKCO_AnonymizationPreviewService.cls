@@ -35,9 +35,7 @@ public without sharing class TEKCO_AnonymizationPreviewService {
             filterConfigs(loadConfigs(safeObject), selectedRecordTypes, excludedFields);
 
         List<String> conditions = new List<String>();
-        conditions.add(TEKCO_AnonymizationScopeQueryBuilder.brandCondition(
-            safeObject, selectedBrands, TEKCO_AnonymizationScopeQueryBuilder.emailMessagePatternOf(configs) != null
-        ));
+        conditions.add(TEKCO_AnonymizationScopeQueryBuilder.brandCondition(safeObject, selectedBrands, configs));
         conditions.add(TEKCO_AnonymizationScopeQueryBuilder.recordTypeCondition(
             safeObject, selectedRecordTypes, configs
         ));
@@ -128,7 +126,7 @@ public without sharing class TEKCO_AnonymizationPreviewService {
         }
 
         Map<Id, String> recordTypeDevNameById = selection.needsRecordTypeId
-            ? loadRecordTypeDevNames(objectApiName)
+            ? TEKCO_AnonymizationConfigSelector.recordTypeDevNamesById(objectApiName)
             : new Map<Id, String>();
 
         for (SObject record : sample) {
@@ -193,34 +191,18 @@ public without sharing class TEKCO_AnonymizationPreviewService {
         List<String> selectedRecordTypes,
         List<String> excludedFields
     ) {
-        Set<String> rtFilter = (selectedRecordTypes == null || selectedRecordTypes.isEmpty())
-            ? null : new Set<String>(selectedRecordTypes);
         Set<String> excluded = excludedFields == null
             ? new Set<String>() : new Set<String>(excludedFields);
 
         List<TEKCO_AnonymizationFieldConfig__mdt> kept =
             new List<TEKCO_AnonymizationFieldConfig__mdt>();
-        for (TEKCO_AnonymizationFieldConfig__mdt fc : configs) {
-            Set<String> covered = TEKCO_AnonymizationConfigSelector.recordTypesOf(fc);
-            if (rtFilter != null && !covered.isEmpty()) {
-                covered.retainAll(rtFilter);
-                if (covered.isEmpty()) continue;
-            }
+        for (TEKCO_AnonymizationFieldConfig__mdt fc
+                : TEKCO_AnonymizationConfigSelector.filterByRecordTypes(configs, selectedRecordTypes)) {
             String fieldKey = TEKCO_AnonymizationConfigSelector.configKey(fc);
             if (excluded.contains(fieldKey)) continue;
             kept.add(fc);
         }
         return kept;
-    }
-
-    private static Map<Id, String> loadRecordTypeDevNames(String objectApiName) {
-        Map<Id, String> byId = new Map<Id, String>();
-        for (RecordType rt : [
-            SELECT Id, DeveloperName FROM RecordType WHERE SobjectType = :objectApiName
-        ]) {
-            byId.put(rt.Id, rt.DeveloperName);
-        }
-        return byId;
     }
 
     private static String patternTypeFor(

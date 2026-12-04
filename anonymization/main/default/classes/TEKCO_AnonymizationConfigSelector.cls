@@ -5,14 +5,12 @@ public inherited sharing class TEKCO_AnonymizationConfigSelector {
     private static Map<String, TEKCO_AnonymizationPattern__mdt> patternMapCache;
     private static Map<String, String> configuredObjectsCache;
 
-    public static List<TEKCO_AnonymizationFieldConfig__mdt> loadFieldConfigs(String objectApiName) {
-        return [
-            SELECT DeveloperName, TEKCO_ObjectApiName__c, TEKCO_FieldApiName__c,
-                   TEKCO_PatternType__c, TEKCO_IsActive__c,
-                   TEKCO_RecordTypeDeveloperName__c, TEKCO_DeleteHistory__c
-            FROM TEKCO_AnonymizationFieldConfig__mdt
-            WHERE TEKCO_ObjectApiName__c = :objectApiName AND TEKCO_IsActive__c = true
-        ];
+    public static Map<Id, String> recordTypeDevNamesById(String objectApiName) {
+        Map<Id, String> byId = new Map<Id, String>();
+        for (RecordType rt : [SELECT Id, DeveloperName FROM RecordType WHERE SobjectType = :objectApiName]) {
+            byId.put(rt.Id, rt.DeveloperName);
+        }
+        return byId;
     }
 
     public static List<TEKCO_AnonymizationFieldConfig__mdt> loadFieldConfigsByDevNames(

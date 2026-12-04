@@ -75,6 +75,14 @@ public class TEKCO_AnonymizationRunContext {
         if (count != null) chunksFailed += count;
     }
 
+    public static void appendCapped(List<String> target, List<String> newErrors) {
+        if (newErrors == null) return;
+        for (String message : newErrors) {
+            if (target.size() >= MAX_CAPTURED_ERRORS) return;
+            target.add(message);
+        }
+    }
+
     /** Truncates one message to MAX_ERROR_MSG_LENGTH. */
     public static String cap(String message) {
         return (message != null && message.length() > MAX_ERROR_MSG_LENGTH)

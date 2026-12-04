@@ -29,15 +29,14 @@ public without sharing class TEKCO_AnonymizationFieldBatch implements Database.B
 
         try {
             List<String> devNames = ctx.configDevNamesFor(objectApiName);
-            List<TEKCO_AnonymizationFieldConfig__mdt> startConfigs = devNames.isEmpty()
-                ? TEKCO_AnonymizationConfigSelector.loadFieldConfigs(objectApiName)
-                : TEKCO_AnonymizationConfigSelector.loadFieldConfigsByDevNames(devNames);
+            List<TEKCO_AnonymizationFieldConfig__mdt> startConfigs =
+                TEKCO_AnonymizationConfigSelector.loadFieldConfigsByDevNames(devNames);
 
             TEKCO_AnonymizationScopeQueryBuilder.FieldSelection selection =
                 TEKCO_AnonymizationScopeQueryBuilder.buildFieldSelection(
                     objectApiName, startConfigs, TEKCO_AnonymizationConfigSelector.buildPatternMap()
                 );
-            addErrors(selection.errors);
+            TEKCO_AnonymizationRunContext.appendCapped(errors, selection.errors);
             validFieldConfigDevNames = selection.validConfigDevNames;
 
             if (selection.validConfigs.isEmpty()) {
@@ -45,11 +44,7 @@ public without sharing class TEKCO_AnonymizationFieldBatch implements Database.B
             }
 
             if (selection.needsRecordTypeId) {
-                for (RecordType recordType : [
-                    SELECT Id, DeveloperName FROM RecordType WHERE SobjectType = :objectApiName
-                ]) {
-                    recordTypeDevNameById.put(recordType.Id, recordType.DeveloperName);
-                }
+                recordTypeDevNameById = TEKCO_AnonymizationConfigSelector.recordTypeDevNamesById(objectApiName);
             }
 
             List<String> selectedBrands = ctx.selectedBrands;
@@ -65,8 +60,7 @@ public without sharing class TEKCO_AnonymizationFieldBatch implements Database.B
                       selectedBrands,
                       ctx.recordTypeSelection(),
                       startConfigs,
-                      ctx.additionalFilterFor(objectApiName),
-                      selection.hasEmailMessagePattern
+                      ctx.additionalFilterFor(objectApiName)
                   );
 
             return Database.getQueryLocator(soqlQuery);
@@ -86,13 +80,7 @@ public without sharing class TEKCO_AnonymizationFieldBatch implements Database.B
             );
         recordsProcessed += result.recordsProcessed;
         recordsFailed    += result.recordsFailed;
-        addErrors(result.errors);
-    }
-
-    private void addErrors(List<String> newErrors) {
-        for (String e : newErrors) {
-            if (errors.size() < TEKCO_AnonymizationRunContext.MAX_CAPTURED_ERRORS) errors.add(e);
-        }
+        TEKCO_AnonymizationRunContext.appendCapped(errors, result.errors);
     }
 
     public void finish(Database.BatchableContext bc) {

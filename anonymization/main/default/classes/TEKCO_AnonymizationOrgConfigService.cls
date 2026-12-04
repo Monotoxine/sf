@@ -221,8 +221,8 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
             );
         }
 
-        if (hasField(objectApiName, 'TEKCO_Brand__c')) {
-            return valueCondition('TEKCO_Brand__c', 'TEKCO_Brand__c', brands, noBrand);
+        if (hasField(objectApiName, BRAND_FIELD)) {
+            return valueCondition(BRAND_FIELD, BRAND_FIELD, brands, noBrand);
         }
         if (hasField(objectApiName, 'TEKCO_Country__c')) {
             return valueCondition('TEKCO_Country__c', 'TEKCO_Country__c', getCountriesForBrands(brands), noBrand);
@@ -231,6 +231,11 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
     }
 
     public static final String NO_RECORD_CONDITION = 'Id = null';
+    public static final String BRAND_FIELD         = 'TEKCO_Brand__c';
+
+    public static Boolean hasRecordTypes(String objectApiName) {
+        return hasField(objectApiName, 'recordtypeid');
+    }
 
     public static final String NO_BRAND = '(No brand)';
 

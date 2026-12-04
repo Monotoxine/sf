@@ -113,7 +113,7 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
                 new Map<String, TEKCO_AnonymizationPattern__mdt>()
             );
 
-        System.assertEquals(true, selection.hasEmailMessagePattern, 'The lorem pattern is flagged');
+        System.assertNotEquals(null, TEKCO_AnonymizationScopeQueryBuilder.emailMessagePatternOf(selection.validConfigs), 'The lorem pattern is flagged');
         System.assert(selection.fields.contains('Status'),
             'Status decides mask-vs-delete, so it must be read');
     }
@@ -182,7 +182,7 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
         useNeutralOrgConfig();
 
         String soql = TEKCO_AnonymizationScopeQueryBuilder.buildFieldScopeQuery(
-            'Account', new Set<String>{ 'Id', 'Phone' }, new List<String>(), null, null, null, false
+            'Account', new Set<String>{ 'Id', 'Phone' }, new List<String>(), null, null, null
         );
 
         System.assertEquals('SELECT Id, Phone FROM Account', soql,
@@ -194,7 +194,7 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
         useNeutralOrgConfig();
 
         String soql = TEKCO_AnonymizationScopeQueryBuilder.buildFieldScopeQuery(
-            'Account', new Set<String>{ 'Id' }, null, null, null, 'IsDeleted = false', false
+            'Account', new Set<String>{ 'Id' }, null, null, null, 'IsDeleted = false'
         );
 
         System.assertEquals('SELECT Id FROM Account WHERE IsDeleted = false', soql,
@@ -206,7 +206,7 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
         useBrandObjectOrgConfig();   // Account has no ALH_Brand__c lookup in this org
 
         String soql = TEKCO_AnonymizationScopeQueryBuilder.buildFieldScopeQuery(
-            'Account', new Set<String>{ 'Id' }, new List<String>{ 'BRAND_A' }, null, null, null, false
+            'Account', new Set<String>{ 'Id' }, new List<String>{ 'BRAND_A' }, null, null, null
         );
 
         System.assertEquals('SELECT Id FROM Account', soql,
@@ -218,7 +218,8 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
         usePicklistBrandOrgConfig();
 
         String soql = TEKCO_AnonymizationScopeQueryBuilder.buildFieldScopeQuery(
-            'EmailMessage', new Set<String>{ 'Id' }, new List<String>{ 'BRAND_A' }, null, null, null, true
+            'EmailMessage', new Set<String>{ 'Id' }, new List<String>{ 'BRAND_A' }, null,
+            new List<TEKCO_AnonymizationFieldConfig__mdt>{ config('EmailMessage', 'TextBody', 'EMAIL_MESSAGE_LOREM') }, null
         );
 
         Boolean caseHasBrand =
@@ -539,7 +540,7 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
             'Account', new Set<String>{ 'Id' }, null,
             new List<String>{ 'ACCCO_Patient' },
             accountConfigs('ACCCO_IndividualPerson,ACCCO_Patient'),
-            null, false
+            null
         );
 
         System.assertEquals(
@@ -624,7 +625,7 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
                 },
                 null
             );
-        System.assertEquals(true, selection.hasEmailMessagePattern, 'The Case brand fallback applies');
+        System.assertNotEquals(null, TEKCO_AnonymizationScopeQueryBuilder.emailMessagePatternOf(selection.validConfigs), 'The Case brand fallback applies');
         System.assertEquals(false, selection.fields.contains('Status'), 'Status is only read to tell drafts apart');
         System.assertEquals('EMAIL_MESSAGE_DELETE',
             TEKCO_AnonymizationScopeQueryBuilder.emailMessagePatternOf(selection.validConfigs));

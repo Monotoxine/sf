@@ -1,11 +1,31 @@
 public inherited sharing class TEKCO_AnonymizationAuditService {
 
-    public static void finalize(
-        Id auditLogId, Integer recordsProcessed, Integer recordsFailed,
-        Integer documentsDeleted, Integer historyRecordsDeleted, List<String> errors
-    ) {
-        finalize(auditLogId, recordsProcessed, recordsFailed,
-                 documentsDeleted, historyRecordsDeleted, 0, errors);
+    public static final String STATUS_RUNNING = 'Running';
+    public static final String STATUS_SUCCESS = 'Success';
+    public static final String STATUS_PARTIAL = 'Partial';
+    public static final String STATUS_FAILED  = 'Failed';
+    public static final String STATUS_ABORTED = 'Aborted';
+    public static final String STATUS_REFUSED = 'Refused';
+
+    public static final String RUN_MODE_BY_ID       = 'BY_ID';
+    public static final String RUN_MODE_BY_CRITERIA = 'BY_CRITERIA';
+
+    public static List<TEKCO_AnonymizationAuditLog__c> recentLogs(String runMode) {
+        String legacyRuns = runMode == RUN_MODE_BY_ID
+            ? 'TEKCO_BrandFilter__c LIKE \'BY_ID%\''
+            : '(NOT TEKCO_BrandFilter__c LIKE \'BY_ID%\')';
+        return Database.queryWithBinds(
+            'SELECT Name, TEKCO_ObjectApiName__c, TEKCO_BrandFilter__c, TEKCO_Status__c,'
+            + ' TEKCO_RecordsProcessed__c, TEKCO_RecordsFailed__c,'
+            + ' TEKCO_DocumentsDeleted__c, TEKCO_HistoryRecordsDeleted__c,'
+            + ' TEKCO_StartTime__c, TEKCO_EndTime__c, TEKCO_JobId__c, TEKCO_RunMode__c,'
+            + ' TEKCO_TriggeredBy__r.Name, TEKCO_ErrorMessage__c'
+            + ' FROM TEKCO_AnonymizationAuditLog__c'
+            + ' WHERE (TEKCO_RunMode__c = :runMode OR (TEKCO_RunMode__c = null AND ' + legacyRuns + '))'
+            + ' ORDER BY TEKCO_StartTime__c DESC LIMIT 20',
+            new Map<String, Object>{ 'runMode' => runMode },
+            AccessLevel.SYSTEM_MODE
+        );
     }
 
     public static void finalize(
@@ -16,13 +36,7 @@ public inherited sharing class TEKCO_AnonymizationAuditService {
         Boolean partial = recordsFailed > 0 || (chunksFailed != null && chunksFailed > 0);
         persist(auditLogId, recordsProcessed, recordsFailed,
                 documentsDeleted, historyRecordsDeleted,
-                partial ? 'Partial' : 'Success', Datetime.now(), errors, null);
-    }
-
-    public static void markRunning(
-        Id auditLogId, Integer recordsProcessed, Integer recordsFailed, List<String> errors
-    ) {
-        markRunning(auditLogId, recordsProcessed, recordsFailed, errors, null);
+                partial ? STATUS_PARTIAL : STATUS_SUCCESS, Datetime.now(), errors, null);
     }
 
     /** Also records the job now running, which the concurrency guard checks. */
@@ -31,7 +45,7 @@ public inherited sharing class TEKCO_AnonymizationAuditService {
         Id jobId
     ) {
         persist(auditLogId, recordsProcessed, recordsFailed,
-                null, null, 'Running', null, errors, jobId);
+                null, null, STATUS_RUNNING, null, errors, jobId);
     }
 
     public static void closeFailed(
@@ -41,7 +55,7 @@ public inherited sharing class TEKCO_AnonymizationAuditService {
     ) {
         persist(auditLogId, recordsProcessed, recordsFailed,
                 documentsDeleted, historyRecordsDeleted,
-                'Failed', Datetime.now(), combined(errors, chainError), null);
+                STATUS_FAILED, Datetime.now(), combined(errors, chainError), null);
     }
 
     public static void closeAbandoned(Id auditLogId, String status, String message, String previousErrors) {

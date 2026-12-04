@@ -95,9 +95,7 @@ public without sharing class TEKCO_FieldHistoryBatch implements Database.Batchab
 
         recordsDeleted += outcome.recordsDeleted;
         recordsFailed  += outcome.recordsFailed;
-        for (String e : outcome.errors) {
-            if (errors.size() < TEKCO_AnonymizationRunContext.MAX_CAPTURED_ERRORS) errors.add(e);
-        }
+        TEKCO_AnonymizationRunContext.appendCapped(errors, outcome.errors);
     }
 
     public void finish(Database.BatchableContext bc) {

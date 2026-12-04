@@ -17,7 +17,7 @@ private class TEKCO_AnonymizationAuditServiceTest {
         TEKCO_AnonymizationAuditLog__c log = newLog();
 
         Test.startTest();
-        TEKCO_AnonymizationAuditService.finalize(log.Id, 10, 0, 2, 3, new List<String>());
+        TEKCO_AnonymizationAuditService.finalize(log.Id, 10, 0, 2, 3, 0, new List<String>());
         Test.stopTest();
 
         TEKCO_AnonymizationAuditLog__c result = [
@@ -41,7 +41,7 @@ private class TEKCO_AnonymizationAuditServiceTest {
 
         Test.startTest();
         TEKCO_AnonymizationAuditService.finalize(
-            log.Id, 8, 2, 0, 0, new List<String>{ 'err one', 'err two' }
+            log.Id, 8, 2, 0, 0, 0, new List<String>{ 'err one', 'err two' }
         );
         Test.stopTest();
 
@@ -60,7 +60,7 @@ private class TEKCO_AnonymizationAuditServiceTest {
         TEKCO_AnonymizationAuditLog__c log = newLog();
 
         Test.startTest();
-        TEKCO_AnonymizationAuditService.markRunning(log.Id, 5, 1, new List<String>{ 'partial err' });
+        TEKCO_AnonymizationAuditService.markRunning(log.Id, 5, 1, new List<String>{ 'partial err' }, null);
         Test.stopTest();
 
         TEKCO_AnonymizationAuditLog__c result = [
@@ -97,8 +97,8 @@ private class TEKCO_AnonymizationAuditServiceTest {
     @isTest
     static void persist_nullLogId_isNoOp() {
         Test.startTest();
-        TEKCO_AnonymizationAuditService.finalize(null, 1, 0, 0, 0, new List<String>());
-        TEKCO_AnonymizationAuditService.markRunning(null, 1, 0, new List<String>());
+        TEKCO_AnonymizationAuditService.finalize(null, 1, 0, 0, 0, 0, new List<String>());
+        TEKCO_AnonymizationAuditService.markRunning(null, 1, 0, new List<String>(), null);
         TEKCO_AnonymizationAuditService.closeFailed(null, 1, 0, 0, 0, new List<String>(), 'x');
         Test.stopTest();
 
@@ -128,7 +128,7 @@ private class TEKCO_AnonymizationAuditServiceTest {
         }
 
         Test.startTest();
-        TEKCO_AnonymizationAuditService.finalize(log.Id, 10, 1, 0, 0, errors);
+        TEKCO_AnonymizationAuditService.finalize(log.Id, 10, 1, 0, 0, 0, errors);
         Test.stopTest();
 
         TEKCO_AnonymizationAuditLog__c result = [

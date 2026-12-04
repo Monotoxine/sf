@@ -28,7 +28,7 @@ private class TEKCO_AnonymizationSchedulerTest {
         List<TEKCO_AnonymizationAuditLog__c> refused = [
             SELECT TEKCO_ErrorMessage__c, TEKCO_RunMode__c, TEKCO_EndTime__c
             FROM TEKCO_AnonymizationAuditLog__c
-            WHERE TEKCO_Status__c = :TEKCO_AnonymizationScheduler.STATUS_REFUSED
+            WHERE TEKCO_Status__c = :TEKCO_AnonymizationAuditService.STATUS_REFUSED
         ];
         System.assertEquals(1, refused.size(), 'Le refus est journalisé une fois');
         System.assert(refused[0].TEKCO_ErrorMessage__c.startsWith('Scheduled run not started: '),
@@ -57,7 +57,7 @@ private class TEKCO_AnonymizationSchedulerTest {
         ], 'Seul le run déjà en cours est Running');
         System.assertEquals(1, [
             SELECT COUNT() FROM TEKCO_AnonymizationAuditLog__c
-            WHERE TEKCO_Status__c = :TEKCO_AnonymizationScheduler.STATUS_REFUSED
+            WHERE TEKCO_Status__c = :TEKCO_AnonymizationAuditService.STATUS_REFUSED
         ], 'Le scheduler refusé laisse une ligne Refused');
     }
 
@@ -74,7 +74,7 @@ private class TEKCO_AnonymizationSchedulerTest {
 
         TEKCO_AnonymizationAuditLog__c log = [
             SELECT TEKCO_ObjectApiName__c, TEKCO_BrandFilter__c FROM TEKCO_AnonymizationAuditLog__c
-            WHERE TEKCO_Status__c = :TEKCO_AnonymizationScheduler.STATUS_REFUSED
+            WHERE TEKCO_Status__c = :TEKCO_AnonymizationAuditService.STATUS_REFUSED
         ];
         System.assertEquals('Account', log.TEKCO_ObjectApiName__c, 'Les objets choisis sont tracés');
         System.assertEquals('IT_VIT', log.TEKCO_BrandFilter__c, 'Les marques choisies sont tracées');

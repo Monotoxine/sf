@@ -24,7 +24,7 @@ public without sharing class TEKCO_AnonymizationChainRunner {
             complete(ctx);
             return null;
         } catch (Exception e) {
-            restoreBypassQuietly(ctx);
+            TEKCO_AnonymizationBypassService.restoreQuietly(ctx.bypassSnapshot);
             TEKCO_AnonymizationAuditService.closeFailed(
                 ctx.auditLogId, ctx.recordsProcessed, ctx.recordsFailed,
                 ctx.documentsDeleted, ctx.historyRecordsDeleted, ctx.errors, e.getMessage()
@@ -86,16 +86,6 @@ public without sharing class TEKCO_AnonymizationChainRunner {
         });
     }
 
-    private static void restoreBypassQuietly(TEKCO_AnonymizationRunContext ctx) {
-        try {
-            TEKCO_AnonymizationBypassService.restore(ctx.bypassSnapshot);
-        } catch (Exception e) {
-            System.debug(
-                LoggingLevel.ERROR,
-                'Bypass restore failed; flags may remain enabled: ' + e.getMessage()
-            );
-        }
-    }
 
     public static TEKCO_AnonymizationFieldConfig__mdt configByDevName(String developerName) {
         List<TEKCO_AnonymizationFieldConfig__mdt> configs =

@@ -59,12 +59,6 @@ public inherited sharing class TEKCO_ContentDocumentDeleteService {
         if (records == null || records.isEmpty()) return;
 
         Integer budget = Limits.getLimitDmlRows() - Limits.getDmlRows() - DML_ROW_RESERVE;
-        if (budget <= 0) {
-            addError(outcome, label + ': DML row limit reached, ' + records.size()
-                + ' record(s) not deleted. Re-run the anonymization to remove the remainder.');
-            outcome.recordsFailed += records.size();
-            return;
-        }
 
         Integer processed = 0;
         while (processed < records.size() && budget > 0) {

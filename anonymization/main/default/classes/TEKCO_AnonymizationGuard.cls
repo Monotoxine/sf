@@ -54,7 +54,11 @@ public inherited sharing class TEKCO_AnonymizationGuard {
                 ending += 'Its bypass state was not recorded: check the bypass settings of the user who launched it.';
             }
             TEKCO_AnonymizationAuditService.closeAbandoned(
-                log.Id, job != null && job.Status == 'Aborted' ? 'Aborted' : 'Failed', ending,
+                log.Id,
+                job != null && job.Status == 'Aborted'
+                    ? TEKCO_AnonymizationAuditService.STATUS_ABORTED
+                    : TEKCO_AnonymizationAuditService.STATUS_FAILED,
+                ending,
                 log.TEKCO_ErrorMessage__c
             );
             recovered++;
@@ -67,7 +71,7 @@ public inherited sharing class TEKCO_AnonymizationGuard {
             SELECT Id, Name, TEKCO_JobId__c, TEKCO_StartTime__c, TEKCO_TriggeredBy__r.Name,
                    TEKCO_BypassSnapshot__c, TEKCO_ErrorMessage__c
             FROM TEKCO_AnonymizationAuditLog__c
-            WHERE TEKCO_Status__c = 'Running'
+            WHERE TEKCO_Status__c = :TEKCO_AnonymizationAuditService.STATUS_RUNNING
             ORDER BY TEKCO_StartTime__c DESC
             LIMIT 50
         ];
@@ -152,7 +156,8 @@ public inherited sharing class TEKCO_AnonymizationGuard {
         if (configs == null || configs.isEmpty()) return warnings;
 
         Set<String> handledElsewhere = new Set<String>{
-            'DELETE_CONTENT_DOCUMENT', 'KEEP',
+            TEKCO_AnonymizationPatternService.PATTERN_DELETE_CONTENT_DOCUMENT,
+            TEKCO_AnonymizationPatternService.PATTERN_KEEP,
             TEKCO_AnonymizationPatternService.PATTERN_EMAIL_MESSAGE_LOREM,
             TEKCO_AnonymizationPatternService.PATTERN_EMAIL_MESSAGE_DELETE
         };
@@ -440,16 +445,9 @@ public inherited sharing class TEKCO_AnonymizationGuard {
             TEKCO_AnonymizationOrgConfigService.assertIsSandbox();
             return true;
         } catch (Exception e) {
-            try {
-                TEKCO_AnonymizationBypassService.restore(bypassSnapshot);
-            } catch (Exception ex) {
-                System.debug(
-                    LoggingLevel.ERROR,
-                    'Bypass restore failed; flags may remain enabled: ' + ex.getMessage()
-                );
-            }
+            TEKCO_AnonymizationBypassService.restoreQuietly(bypassSnapshot);
             TEKCO_AnonymizationAuditService.closeFailed(
-                auditLogId, 0, 0, 0, 0, new List<String>(), e.getMessage()
+                auditLogId, null, null, null, null, new List<String>(), e.getMessage()
             );
             return false;
         }

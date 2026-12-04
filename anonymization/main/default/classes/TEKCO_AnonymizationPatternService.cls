@@ -26,10 +26,13 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
 
     private static final Integer ADDRESS_NUMBER_MAX    = 999;
     private static final Integer SSN_DEFAULT_LENGTH    = 15;
-    public static final String   SSN_UNIQUE_PREFIX     = 'ANON';
+    private static final String  SSN_UNIQUE_PREFIX     = 'ANON';
 
-    public static final String PATTERN_EMAIL_MESSAGE_LOREM  = 'EMAIL_MESSAGE_LOREM';
-    public static final String PATTERN_EMAIL_MESSAGE_DELETE = 'EMAIL_MESSAGE_DELETE';
+    public static final String PATTERN_NAME_FIRST_LETTER        = 'NAME_FIRST_LETTER';
+    public static final String PATTERN_KEEP                     = 'KEEP';
+    public static final String PATTERN_DELETE_CONTENT_DOCUMENT  = 'DELETE_CONTENT_DOCUMENT';
+    public static final String PATTERN_EMAIL_MESSAGE_LOREM      = 'EMAIL_MESSAGE_LOREM';
+    public static final String PATTERN_EMAIL_MESSAGE_DELETE     = 'EMAIL_MESSAGE_DELETE';
 
     /** True for the patterns that act on a whole EmailMessage rather than on one field. */
     public static Boolean isEmailMessagePattern(String patternType) {
@@ -59,12 +62,8 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
     private static String orgSubdomain {
         get {
             if (orgSubdomain == null) {
-                try {
-                    String host = URL.getOrgDomainUrl().getHost();
-                    orgSubdomain = host.substringBefore('.');
-                } catch (Exception e) {
-                    orgSubdomain = 'sandbox';
-                }
+                String domain = TEKCO_AnonymizationOrgConfigService.getConfig().orgDomain;
+                orgSubdomain = String.isBlank(domain) ? 'sandbox' : domain;
             }
             return orgSubdomain;
         }
@@ -85,20 +84,13 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
                 return applyNameFirstLetter(currentValue, record, pattern);
             }
             when 'NAME_FIRST_LETTER_SFID' {
-                if (String.isBlank(currentValue)) return currentValue;
                 return currentValue.substring(0, 1).toUpperCase() + getSalesforceId(record);
             }
-            when 'EMAIL_PLUS_EXTERNALID' {
-                return applyEmailPlusExternalId(currentValue, record, pattern, false);
+            when 'EMAIL_PLUS_EXTERNALID', 'EMAIL_PLUS_SFID' {
+                return applyEmailPlusAlias(currentValue, record, pattern, false);
             }
-            when 'EMAIL_PLUS_EXTERNALID_SUBDOMAIN' {
-                return applyEmailPlusExternalId(currentValue, record, pattern, true);
-            }
-            when 'EMAIL_PLUS_SFID' {
-                return applyEmailPlusExternalId(currentValue, record, pattern, false);
-            }
-            when 'EMAIL_PLUS_SFID_SUBDOMAIN' {
-                return applyEmailPlusExternalId(currentValue, record, pattern, true);
+            when 'EMAIL_PLUS_EXTERNALID_SUBDOMAIN', 'EMAIL_PLUS_SFID_SUBDOMAIN' {
+                return applyEmailPlusAlias(currentValue, record, pattern, true);
             }
             when 'SSN_SEQUENTIAL' {
                 return applySsnSequential(currentValue, pattern);
@@ -130,7 +122,6 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
         SObject record,
         TEKCO_AnonymizationPattern__mdt pattern
     ) {
-        if (String.isBlank(currentValue)) return currentValue;
         String firstLetter = currentValue.substring(0, 1).toUpperCase();
         return firstLetter + resolveNameIdentifier(record, pattern);
     }
@@ -153,15 +144,13 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
         return getSalesforceId(record);
     }
 
-    /** EMAIL_PLUS_EXTERNALID(_SUBDOMAIN): inserts the external ID as a plus-alias. */
-    private static String applyEmailPlusExternalId(
+    /** EMAIL_PLUS_*: inserts the external ID, or the Salesforce Id, as a plus-alias. */
+    private static String applyEmailPlusAlias(
         String currentValue,
         SObject record,
         TEKCO_AnonymizationPattern__mdt pattern,
         Boolean appendSubdomain
     ) {
-        if (String.isBlank(currentValue)) return currentValue;
-
         String externalId = getExternalId(record, pattern);
         if (String.isBlank(externalId)) externalId = getSalesforceId(record);
 
@@ -250,7 +239,7 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
     /** ADDRESS_STREET_RANDOM: replaces the first number with 1-999 derived from the record Id. */
     private static String applyAddressStreetNumber(String currentValue, SObject record) {
         String recordId = getSalesforceId(record);
-        if (String.isBlank(currentValue) || String.isBlank(recordId)) return currentValue;
+        if (String.isBlank(recordId)) return currentValue;
         Matcher numMatcher = LEADING_NUMBER.matcher(currentValue);
         if (!numMatcher.find()) return currentValue;
         Integer streetNumber = Math.abs(Math.mod(recordId.left(15).hashCode(), ADDRESS_NUMBER_MAX)) + 1;
@@ -296,7 +285,7 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
     private static String getSalesforceId(SObject record) {
         if (record == null) return '';
         try {
-            Object idValue = record.get('Id');
+            Object idValue = record.get(SFID_FIELD);
             return idValue != null ? String.valueOf(idValue) : '';
         } catch (Exception e) {
             return '';

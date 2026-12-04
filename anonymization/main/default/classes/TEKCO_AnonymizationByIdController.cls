@@ -24,17 +24,11 @@ public with sharing class TEKCO_AnonymizationByIdController {
 
         if (rawIds == null || rawIds.isEmpty()) return result;
 
-        Map<String, List<Id>> directIdsByObject;
-        if (resolveMode == MODE_EXTERNAL_ID
-                && String.isNotBlank(targetObject)
-                && String.isNotBlank(externalIdField)) {
-            directIdsByObject = resolveByExternalIds(rawIds, targetObject, externalIdField, result.invalidIds);
-        } else {
-            directIdsByObject = parseAndGroupIds(rawIds, result.invalidIds);
-        }
+        Map<String, List<Id>> directIdsByObject =
+            resolveDirectIds(rawIds, resolveMode, targetObject, externalIdField, result.invalidIds);
 
         List<TEKCO_AnonymizationFieldConfig__mdt> allConfigs = loadAllActiveConfigs();
-        Set<String> configuredObjects = getConfiguredObjectNames(allConfigs);
+        Set<String> configuredObjects = TEKCO_AnonymizationConfigSelector.configuredObjectsByLower().keySet();
 
         // Validate direct objects against configured ones
         for (String obj : new List<String>(directIdsByObject.keySet())) {
@@ -53,20 +47,16 @@ public with sharing class TEKCO_AnonymizationByIdController {
 
         // child objects
         Map<String, ChildRelationInfo> childRelByObject = buildChildRelationMap(allConfigs);
-        for (String childObj : childRelByObject.keySet()) {
+        Map<String, List<Id>> childIdsByObject = resolveChildren(childRelByObject, directIdsByObject);
+        for (String childObj : childIdsByObject.keySet()) {
             ChildRelationInfo rel = childRelByObject.get(childObj);
-            List<Id> parentIds = directIdsByObject.get(rel.parentObjectApiName);
-            if (parentIds == null || parentIds.isEmpty()) continue;
-
-            List<Id> childIds = resolveChildIds(childObj, rel, parentIds, null);
-            if (!childIds.isEmpty()) {
-                ObjectScopeDTO dto  = new ObjectScopeDTO();
-                dto.objectApiName   = childObj;
-                dto.recordCount     = childIds.size();
-                dto.sourceLabel     = 'via ' + rel.parentObjectApiName + '.' + rel.parentLookupField;
-                result.childObjects.add(dto);
-                result.totalValid  += childIds.size();
-            }
+            List<Id> childIds = childIdsByObject.get(childObj);
+            ObjectScopeDTO dto  = new ObjectScopeDTO();
+            dto.objectApiName   = childObj;
+            dto.recordCount     = childIds.size();
+            dto.sourceLabel     = 'via ' + rel.parentObjectApiName + '.' + rel.parentLookupField;
+            result.childObjects.add(dto);
+            result.totalValid  += childIds.size();
         }
 
         // collect distinct brands from direct records
@@ -124,23 +114,16 @@ public with sharing class TEKCO_AnonymizationByIdController {
         }
 
         List<String> parseErrors = new List<String>();
-        Map<String, List<Id>> directIdsByObject;
-        if (resolveMode == MODE_EXTERNAL_ID
-                && String.isNotBlank(targetObject)
-                && String.isNotBlank(externalIdField)) {
-            directIdsByObject = resolveByExternalIds(rawIds, targetObject, externalIdField, parseErrors);
-        } else {
-            directIdsByObject = parseAndGroupIds(rawIds, parseErrors);
-        }
+        Map<String, List<Id>> directIdsByObject =
+            resolveDirectIds(rawIds, resolveMode, targetObject, externalIdField, parseErrors);
 
         if (directIdsByObject.isEmpty()) {
             throw TEKCO_AnonymizationGuard.rejection('No valid Salesforce IDs found.'
                 + (parseErrors.isEmpty() ? '' : ' Invalid: ' + String.join(parseErrors, ', ')));
         }
 
-        List<TEKCO_AnonymizationFieldConfig__mdt> allConfigs = loadAllActiveConfigs();
-        Set<String> configuredObjects = getConfiguredObjectNames(allConfigs);
-        Map<String, ChildRelationInfo> childRelByObject = buildChildRelationMap(allConfigs);
+        Set<String> configuredObjects = TEKCO_AnonymizationConfigSelector.configuredObjectsByLower().keySet();
+        Map<String, ChildRelationInfo> childRelByObject = buildChildRelationMap(loadAllActiveConfigs());
 
         Map<String, List<Id>> allIdsByObject = new Map<String, List<Id>>();
 
@@ -150,15 +133,10 @@ public with sharing class TEKCO_AnonymizationByIdController {
             }
         }
 
-        for (String childObj : childRelByObject.keySet()) {
-            ChildRelationInfo rel = childRelByObject.get(childObj);
-            List<Id> parentIds = directIdsByObject.get(rel.parentObjectApiName);
-            if (parentIds == null || parentIds.isEmpty()) continue;
-            List<Id> childIds = resolveChildIds(childObj, rel, parentIds, null);
-            if (!childIds.isEmpty()) {
-                if (!allIdsByObject.containsKey(childObj)) allIdsByObject.put(childObj, new List<Id>());
-                allIdsByObject.get(childObj).addAll(childIds);
-            }
+        Map<String, List<Id>> childIdsByObject = resolveChildren(childRelByObject, directIdsByObject);
+        for (String childObj : childIdsByObject.keySet()) {
+            if (!allIdsByObject.containsKey(childObj)) allIdsByObject.put(childObj, new List<Id>());
+            allIdsByObject.get(childObj).addAll(childIdsByObject.get(childObj));
         }
 
         if (allIdsByObject.isEmpty()) {
@@ -197,18 +175,7 @@ public with sharing class TEKCO_AnonymizationByIdController {
     @AuraEnabled(cacheable=false)
     public static List<TEKCO_AnonymizationAuditLog__c> getAuditLogsByid() {
         TEKCO_AnonymizationGuard.assertCanAnonymize();
-        return [
-            SELECT Name, TEKCO_ObjectApiName__c, TEKCO_BrandFilter__c, TEKCO_Status__c,
-                   TEKCO_RecordsProcessed__c, TEKCO_RecordsFailed__c,
-                   TEKCO_DocumentsDeleted__c, TEKCO_HistoryRecordsDeleted__c,
-                   TEKCO_StartTime__c, TEKCO_EndTime__c, TEKCO_JobId__c, TEKCO_RunMode__c,
-                   TEKCO_TriggeredBy__r.Name, TEKCO_ErrorMessage__c
-            FROM TEKCO_AnonymizationAuditLog__c
-            WHERE (TEKCO_RunMode__c = 'BY_ID'
-                   OR (TEKCO_RunMode__c = null AND TEKCO_BrandFilter__c LIKE 'BY_ID%'))
-            ORDER BY TEKCO_StartTime__c DESC
-            LIMIT 20
-        ];
+        return TEKCO_AnonymizationAuditService.recentLogs(TEKCO_AnonymizationAuditService.RUN_MODE_BY_ID);
     }
 
     @AuraEnabled(cacheable=true)
@@ -293,19 +260,26 @@ public with sharing class TEKCO_AnonymizationByIdController {
                 matched.add(String.valueOf(r.get(fieldApiName)).toLowerCase());
             }
             if (!ids.isEmpty()) result.put(canonicalObject, ids);
-            if (invalidOut != null) {
-                for (String value : values) {
-                    if (!matched.contains(value.toLowerCase())) {
-                        invalidOut.add(value + ' (no ' + canonicalObject + ' with this ' + fieldApiName + ')');
-                    }
+            for (String value : values) {
+                if (!matched.contains(value.toLowerCase())) {
+                    invalidOut.add(value + ' (no ' + canonicalObject + ' with this ' + fieldApiName + ')');
                 }
             }
         } catch (Exception e) {
-            if (invalidOut != null) {
-                invalidOut.add(objectApiName + '.' + fieldApiName + ' — ' + e.getMessage());
-            }
+            invalidOut.add(objectApiName + '.' + fieldApiName + ' — ' + e.getMessage());
         }
         return result;
+    }
+
+    private static Map<String, List<Id>> resolveDirectIds(
+        List<String> rawIds, String resolveMode, String targetObject, String externalIdField,
+        List<String> invalidOut
+    ) {
+        Boolean byExternalId = resolveMode == MODE_EXTERNAL_ID
+            && String.isNotBlank(targetObject) && String.isNotBlank(externalIdField);
+        return byExternalId
+            ? resolveByExternalIds(rawIds, targetObject, externalIdField, invalidOut)
+            : parseAndGroupIds(rawIds, invalidOut);
     }
 
     private static Map<String, List<Id>> parseAndGroupIds(
@@ -321,7 +295,7 @@ public with sharing class TEKCO_AnonymizationByIdController {
                 if (!result.containsKey(obj)) result.put(obj, new List<Id>());
                 result.get(obj).add(sfId);
             } catch (Exception e) {
-                if (invalidOut != null) invalidOut.add(trimmed + ' (invalid ID)');
+                invalidOut.add(trimmed + ' (invalid ID)');
             }
         }
         return result;
@@ -339,14 +313,18 @@ public with sharing class TEKCO_AnonymizationByIdController {
         ];
     }
 
-    private static Set<String> getConfiguredObjectNames(
-        List<TEKCO_AnonymizationFieldConfig__mdt> configs
+    private static Map<String, List<Id>> resolveChildren(
+        Map<String, ChildRelationInfo> childRelByObject, Map<String, List<Id>> directIdsByObject
     ) {
-        Set<String> result = new Set<String>();
-        for (TEKCO_AnonymizationFieldConfig__mdt fc : configs) {
-            result.add(fc.TEKCO_ObjectApiName__c.toLowerCase());
+        Map<String, List<Id>> childIdsByObject = new Map<String, List<Id>>();
+        for (String childObj : childRelByObject.keySet()) {
+            ChildRelationInfo rel = childRelByObject.get(childObj);
+            List<Id> parentIds = directIdsByObject.get(rel.parentObjectApiName);
+            if (parentIds == null || parentIds.isEmpty()) continue;
+            List<Id> childIds = resolveChildIds(childObj, rel, parentIds, null);
+            if (!childIds.isEmpty()) childIdsByObject.put(childObj, childIds);
         }
-        return result;
+        return childIdsByObject;
     }
 
     private static Map<String, ChildRelationInfo> buildChildRelationMap(
@@ -411,13 +389,9 @@ public with sharing class TEKCO_AnonymizationByIdController {
             throw TEKCO_AnonymizationGuard.rejection('Provide at least one ID and an object to preview.');
         }
         try {
-            List<String> ignoredErrors = new List<String>();
-            Map<String, List<Id>> directIdsByObject =
-                (resolveMode == MODE_EXTERNAL_ID
-                        && String.isNotBlank(targetObject)
-                        && String.isNotBlank(externalIdField))
-                    ? resolveByExternalIds(rawIds, targetObject, externalIdField, ignoredErrors)
-                    : parseAndGroupIds(rawIds, ignoredErrors);
+            Map<String, List<Id>> directIdsByObject = resolveDirectIds(
+                rawIds, resolveMode, targetObject, externalIdField, new List<String>()
+            );
 
             List<Id> idsForObject = idsForPreview(directIdsByObject, objectApiName);
 

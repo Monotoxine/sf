@@ -86,6 +86,14 @@ public inherited sharing class TEKCO_AnonymizationBypassService {
         return snapshot;
     }
 
+    public static void restoreQuietly(BypassSnapshot snapshot) {
+        try {
+            restore(snapshot);
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'Bypass restore failed; flags may remain enabled: ' + e.getMessage());
+        }
+    }
+
     public static void restore(BypassSnapshot snapshot) {
         if (snapshot == null) return;
         if (!bypassAvailable()) return;

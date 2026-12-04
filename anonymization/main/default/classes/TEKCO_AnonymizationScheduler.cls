@@ -3,8 +3,6 @@
  */
 public with sharing class TEKCO_AnonymizationScheduler implements Schedulable {
 
-    @TestVisible private static final String STATUS_REFUSED = 'Refused';
-
     private final List<String> recordTypes;
     private final List<String> objects;
     private final List<String> brands;
@@ -62,10 +60,10 @@ public with sharing class TEKCO_AnonymizationScheduler implements Schedulable {
             Datetime now = Datetime.now();
             insert new TEKCO_AnonymizationAuditLog__c(
                 TEKCO_TriggeredBy__c   = UserInfo.getUserId(),
-                TEKCO_BrandFilter__c   = labelFor(brands),
-                TEKCO_ObjectApiName__c = labelFor(objects),
-                TEKCO_RunMode__c       = 'BY_CRITERIA',
-                TEKCO_Status__c        = STATUS_REFUSED,
+                TEKCO_BrandFilter__c   = TEKCO_AnonymizationLaunchService.labelFor(brands),
+                TEKCO_ObjectApiName__c = TEKCO_AnonymizationLaunchService.labelFor(objects),
+                TEKCO_RunMode__c       = TEKCO_AnonymizationAuditService.RUN_MODE_BY_CRITERIA,
+                TEKCO_Status__c        = TEKCO_AnonymizationAuditService.STATUS_REFUSED,
                 TEKCO_StartTime__c     = now,
                 TEKCO_EndTime__c       = now,
                 TEKCO_ErrorMessage__c  = TEKCO_AnonymizationRunContext.cap(
@@ -79,9 +77,5 @@ public with sharing class TEKCO_AnonymizationScheduler implements Schedulable {
                 + ' (and the refusal could not be logged: ' + e.getMessage() + ')'
             );
         }
-    }
-
-    private static String labelFor(List<String> values) {
-        return values == null || values.isEmpty() ? 'ALL' : String.join(values, ', ');
     }
 }

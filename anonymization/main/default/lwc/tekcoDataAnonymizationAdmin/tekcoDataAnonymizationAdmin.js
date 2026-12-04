@@ -189,7 +189,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
 
     loadBrands() {
         getBrands()
-            .then(options => { this.brandOptions = options.map(o => ({ label: o.label, value: o.value })); })
+            .then(options => { this.brandOptions = options; })
             .catch(err => this.showError('Failed to load brands', err));
     }
 
@@ -202,7 +202,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     loadRecordTypes(selectedObjects) {
         getRecordTypes({ selectedObjects: selectedObjects || [] })
             .then(options => {
-                this.recordTypeOptions = options.map(o => ({ label: o.label, value: o.value }));
+                this.recordTypeOptions = options;
                 const available = new Set(options.map(o => o.value));
                 this.selectedRecordTypes = this.selectedRecordTypes.filter(rt => available.has(rt));
             })
@@ -754,7 +754,6 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
 
     get resolveModeOptions()        { return RESOLVE_MODE_OPTIONS; }
     get isExternalIdMode()          { return this.byIdResolveMode === 'EXTERNAL_ID'; }
-    get byIdObjectOptions()         { return this.byIdDirectObjectOptions; }
 
     get byIdParsedCountLabel() {
         const count = this._parseByIdInput().length;
