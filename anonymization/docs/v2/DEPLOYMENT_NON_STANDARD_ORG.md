@@ -100,7 +100,7 @@ sf project deploy start --manifest anonymization/manifest/package-<Org>.xml --ta
 For Portugal:
 
 ```bash
-sf project deploy start --manifest anonymization/manifest/package-Portugal.xml --target-org <portugal-alias>
+sf project deploy start --manifest anonymization/manifest/package-architecture-v2-Portugal.xml --target-org <portugal-alias>
 ```
 
 > **Do not deploy `package.xml` to a non-standard org.** It carries the standard TEKCO field
@@ -132,9 +132,11 @@ sf project deploy start \
 | `TEKCO_FieldHistoryByIdBatch` | `TEKCO_FieldHistoryBatch` |
 | `TEKCO_AnonymizationBatchUtils` | `TEKCO_AnonymizationGuard` + `TEKCO_AnonymizationConfigSelector` |
 
-`package-architecture-Portugal.xml` deploys the 20 production classes, the LWC, the objects with
-their fields and the permission set — and deliberately **no CustomMetadata records**, so this
-org's field configs, patterns and org config are left exactly as they are.
+`package-architecture-v2-Portugal.xml` is the current Portugal package: the 20 production classes,
+the LWC, the five objects with their fields, the app, the permission set, the custom permissions,
+the 16 shared patterns, the `ALH_Portugal` org config and the 21 `ALH_*` field configs. It
+overwrites the org's `ALH_*` records of the same name: retrieve them first if they were edited in
+Setup. The older `package-architecture-Portugal.xml` deploys no CustomMetadata records at all.
 
 ---
 
@@ -420,7 +422,7 @@ a job here has no side effect on bypass flags**, because none were ever raised.
 | `ALH_Patient_PersonMobilePhone` | Account | `PersonMobilePhone` | Patient | `PHONE_MASK` | yes |
 | `ALH_Patient_PersonMailingStreet` | Account | `PersonMailingStreet` | Patient | `ADDRESS_STREET_RANDOM` | yes |
 | `ALH_Patient_Description` | Account | `Description` | Patient | `LOREM_IPSUM` | yes |
-| `ALH_Patient_SocialSecurityNumber` | Account | `ALH_SocialSecurityNumber__c` | Patient | `SSN_SEQUENTIAL` | yes |
+| `ALH_Patient_SocialSecurityNumber` | Account | `ALH_SocialSecurityNumber__c` | Patient | `SSN_UNIQUE` | yes |
 | `ALH_Prescriber_Email` | Account | `ALH_Email__c` | Prescriber | `EMAIL_PLUS_EXTERNALID` | yes |
 | `ALH_Prescriber_PersonEmail` | Account | `PersonEmail` | Prescriber | `EMAIL_PLUS_EXTERNALID` | yes |
 | `ALH_Prescriber_Phone` | Account | `Phone` | Prescriber | `PHONE_MASK` | yes |

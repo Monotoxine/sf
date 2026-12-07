@@ -1,17 +1,20 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!-- Anonymization tool, complete package for the PORTUGAL (ALH) org.
 
-     WHAT IT DEPLOYS: every piece of anonymization metadata in this repository except the
-     TEKCO_AnonymizationFieldConfig records. Apex, the LWC, the five objects and all 38 of their
-     fields, the four layouts, the tab, the permission set, the custom permission, the 14 shared
-     pattern records and the org config record.
+     WHAT IT DEPLOYS: the same tool as package-architecture-v2.xml, with Portugal's own metadata.
+     Apex, the LWC, the five objects and all 39 of their fields, the four layouts, the tab, the
+     app, the permission set, the custom permissions, the 16 shared pattern records, the
+     ALH_Portugal org config record and the 21 ALH_* field configs.
 
-     WHY THE FIELD CONFIGS ARE EXCLUDED: they are what differs from one org to the next. They name
-     objects, fields and record types that exist in one org and not another, and an org's admins
-     edit them in Setup. Deploying them would overwrite that work and, worse, install configs
-     pointing at objects the target org does not have — each one then silently skipped at run time,
-     leaving the field it was meant to protect with its PII. Add or update field configs in their
-     own deployment, deliberately.
+     THE FIELD CONFIGS: only the ALH_* records, written for Portugal's data model (ALH_Brand__c
+     brand object, ALH_Address__c, ALH_Prescription__c, Hospital / Patient / Prescriber record
+     types). None of the TEKCO configs, which name objects and fields Portugal does not have.
+     Deploying them OVERWRITES the org's ALH_* records of the same name, including edits made in
+     Setup: retrieve them first if the org may carry changes. Run Check Configuration after
+     deploying.
+     ALH_Patient_SocialSecurityNumber uses SSN_UNIQUE: digits only, the original length,
+     numbered per brand (ALH_Brand__r.Name) in TEKCO_AnonymizationSequence__c. Portugal has no
+     validation or duplicate rule on ALH_SocialSecurityNumber__c, so any length passes.
 
      Members are generated from the repository tree, so nothing on disk is missed. Re-generate
      rather than hand-editing when files are added.
@@ -93,6 +96,7 @@
         <name>CustomObject</name>
     </types>
     <types>
+        <members>TEKCO_AnonymizationAuditLog__c.TEKCO_BypassSnapshot__c</members>
         <members>TEKCO_AnonymizationAuditLog__c.TEKCO_BrandFilter__c</members>
         <members>TEKCO_AnonymizationAuditLog__c.TEKCO_DocumentsDeleted__c</members>
         <members>TEKCO_AnonymizationAuditLog__c.TEKCO_EndTime__c</members>
@@ -137,6 +141,7 @@
         <members>TEKCO_AnonymizationPattern.ADDRESS_STREET_RANDOM</members>
         <members>TEKCO_AnonymizationPattern.CLEAR</members>
         <members>TEKCO_AnonymizationPattern.DELETE_CONTENT_DOCUMENT</members>
+        <members>TEKCO_AnonymizationPattern.EMAIL_MESSAGE_DELETE</members>
         <members>TEKCO_AnonymizationPattern.EMAIL_MESSAGE_LOREM</members>
         <members>TEKCO_AnonymizationPattern.EMAIL_PLUS_EXTERNALID</members>
         <members>TEKCO_AnonymizationPattern.EMAIL_PLUS_EXTERNALID_SUBDOMAIN</members>
@@ -147,7 +152,29 @@
         <members>TEKCO_AnonymizationPattern.NAME_FIRST_LETTER_SFID</members>
         <members>TEKCO_AnonymizationPattern.PHONE_MASK</members>
         <members>TEKCO_AnonymizationPattern.SSN_SEQUENTIAL</members>
+        <members>TEKCO_AnonymizationPattern.SSN_UNIQUE</members>
         <members>TEKCO_AnonymizationPattern.ZERO_MASK</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Address</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Case_ContentDocument</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Case_Description</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_HCI_Email</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_HCI_FiscalNumber</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_HCI_Phone</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_IndustriesBusiness_Email</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_Description</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_FirstName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_LastName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_PersonEmail</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_PersonHomePhone</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_PersonMailingStreet</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_PersonMobilePhone</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_SocialSecurityNumber</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Prescriber_Email</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Prescriber_PersonEmail</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Prescriber_PersonMailingStreet</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Prescriber_PersonMobilePhone</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Prescriber_Phone</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Prescription_ContentDocument</members>
         <members>TEKCO_AnonymizationOrgConfig.ALH_Portugal</members>
         <name>CustomMetadata</name>
     </types>
