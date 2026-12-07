@@ -50,11 +50,9 @@
          permission set and the two CXFCO custom permissions.
 
        - CustomApplication Data_Anonymization IS included, because this org reaches the tool
-         through its own app rather than an existing one. It names a utility bar,
-         Data_Anonymization_UtilityBar, which is a FlexiPage NOT present in this repository. It
-         deploys today because the org already has it; a fresh org would fail on it. Drop the
-         CustomApplication block, or add the FlexiPage to the repository, before deploying to an
-         org that has never had this app.
+         through its own app rather than an existing one, together with its utility bar, the
+         FlexiPage Data_Anonymization_UtilityBar (empty, retrieved from MVPPT), so the app also
+         deploys to an org that has never had it.
 
      TEKCO_OrgDomain__c in TEKCO_AnonymizationOrgConfig.ALH_Portugal must match the target org's
      domain prefix. It changes with the sandbox name, so re-check after every refresh or rename:
@@ -195,6 +193,10 @@
     <types>
         <members>Data_Anonymization</members>
         <name>CustomApplication</name>
+    </types>
+    <types>
+        <members>Data_Anonymization_UtilityBar</members>
+        <name>FlexiPage</name>
     </types>
     <types>
         <members>TEKCO_AnonymizeData</members>
