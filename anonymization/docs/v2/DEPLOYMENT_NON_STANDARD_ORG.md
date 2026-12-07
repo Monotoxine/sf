@@ -133,8 +133,7 @@ sf project deploy start \
 | `TEKCO_AnonymizationBatchUtils` | `TEKCO_AnonymizationGuard` + `TEKCO_AnonymizationConfigSelector` |
 
 `package-architecture-v2-Portugal.xml` is the current Portugal package: the 20 production classes,
-the LWC, the five objects with their fields, the Data Anonymization and Run Team Tools apps
-(Run Team Tools holds only the anonymization tab, and only this package deploys it), the permission set, the custom permissions,
+the LWC, the five objects with their fields, the app, the permission set, the custom permissions,
 the 16 shared patterns, the `ALH_Portugal` org config and the 21 `ALH_*` field configs. It
 overwrites the org's `ALH_*` records of the same name: retrieve them first if they were edited in
 Setup. The older `package-architecture-Portugal.xml` deploys no CustomMetadata records at all.
