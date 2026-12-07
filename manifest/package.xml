@@ -175,9 +175,5 @@
 		<members>pLM_LDCT_Screen4_1FundSpeakerModification</members>
 		<name>LightningComponentBundle</name>
 	</types>
-	<types>
-		<members>Run_Team_Tools</members>
-		<name>CustomApplication</name>
-	</types>
 	<version>65.0</version>
 </Package>

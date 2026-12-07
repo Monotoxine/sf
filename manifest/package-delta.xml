@@ -150,13 +150,5 @@
         <name>CustomTab</name>
     </types>
 
-    <!-- ── 9. Lightning App ───────────────────────────────────────────────────
-         Depends on TEKCO_Data_Anonymization tab.
-    ──────────────────────────────────────────────────────────────────────── -->
-    <types>
-        <members>Run_Team_Tools</members>
-        <name>CustomApplication</name>
-    </types>
-
     <version>65.0</version>
 </Package>
