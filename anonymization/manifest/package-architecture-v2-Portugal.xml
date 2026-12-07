@@ -3,7 +3,8 @@
 
      WHAT IT DEPLOYS: the same tool as package-architecture-v2.xml, with Portugal's own metadata.
      Apex, the LWC, the five objects and all 39 of their fields, the four layouts, the tab, the
-     app, the permission set, the custom permissions, the 16 shared pattern records, the
+     app, the permission set TEKCO_AnonymizationAdmin_PT, the TEKCO_AnonymizeData custom
+     permission, the 16 shared pattern records, the
      ALH_Portugal org config record and the 21 ALH_* field configs.
 
      THE FIELD CONFIGS: only the ALH_* records, written for Portugal's data model (ALH_Brand__c
@@ -30,7 +31,7 @@
      which removes everything earlier versions installed that this one no longer has:
 
        sf project deploy start ~-manifest <this file>
-           ~-post-destructive-changes anonymization/manifest/destructiveChanges-architecture-v2.xml
+           ~-post-destructive-changes anonymization/manifest/destructiveChanges-architecture-v2-Portugal.xml
            ~-ignore-warnings ~-dry-run ~-target-org <alias>
      (replace ~- with double dashes; XML comments cannot contain them)
 
@@ -41,10 +42,12 @@
          not exist in this org, so they fail to compile. Coverage for a production deployment must
          come from the TEKCO org.
 
-       - CXFCO_BypassCustomValidations and CXFCO_BypassOutboundSynchronization ARE included. The
-         permission set grants them, and this org does not own them, so without their definitions
-         the deployment fails with "no CustomPermission named ... found". The copies in this
-         repository are empty shells: no assignment, no rule consulting them, inert.
+       - THE PERMISSION SET IS TEKCO_AnonymizationAdmin_PT, not TEKCO_AnonymizationAdmin: the same
+         access without the CXFCO_BypassCustomValidations and CXFCO_BypassOutboundSynchronization
+         custom permissions, which no rule reads in this org. Keep it aligned with
+         TEKCO_AnonymizationAdmin when an object or field is added. Deploy with
+         destructiveChanges-architecture-v2-Portugal.xml, which removes the v1 components, the old
+         permission set and the two CXFCO custom permissions.
 
        - CustomApplication Data_Anonymization IS included, because this org reaches the tool
          through its own app rather than an existing one. It names a utility bar,
@@ -194,13 +197,11 @@
         <name>CustomApplication</name>
     </types>
     <types>
-        <members>CXFCO_BypassCustomValidations</members>
-        <members>CXFCO_BypassOutboundSynchronization</members>
         <members>TEKCO_AnonymizeData</members>
         <name>CustomPermission</name>
     </types>
     <types>
-        <members>TEKCO_AnonymizationAdmin</members>
+        <members>TEKCO_AnonymizationAdmin_PT</members>
         <name>PermissionSet</name>
     </types>
     <version>65.0</version>

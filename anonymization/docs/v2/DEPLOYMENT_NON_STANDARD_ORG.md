@@ -61,8 +61,9 @@ first.
 ### Every custom permission the permission set grants must exist in the org
 
 `TEKCO_AnonymizationAdmin` grants custom permissions that may belong to other applications
-(`CXFCO_BypassCustomValidations`, `CXFCO_BypassOutboundSynchronization`). If the org does not own
-them, deployment fails with:
+(`CXFCO_BypassCustomValidations`, `CXFCO_BypassOutboundSynchronization`). Portugal uses its own
+`TEKCO_AnonymizationAdmin_PT`, the same access without those two, which no rule reads there. For
+another org that does not own them, deployment fails with:
 
 ```
 In field: customPermission - no CustomPermission named ... found
@@ -116,14 +117,23 @@ one.
 ### Upgrading an org that carries the pre-merge version
 
 The architectural work merged the By Criteria and By ID batch chains, **deleting five classes**.
-They must disappear in the same deployment that installs their replacements:
+They must disappear in the same deployment that installs their replacements. Portugal has its own
+destructive manifest, which also removes the three v1 fields, the `TEKCO_AnonymizationAdmin`
+permission set and the two CXFCO custom permissions:
+
+1. Remove every assignment of `TEKCO_AnonymizationAdmin` (Setup → Permission Sets →
+   TEKCO Anonymization Admin → Manage Assignments). A permission set still assigned cannot be
+   deleted, and the whole deployment is rolled back.
+2. Deploy (add `--dry-run` first to validate):
 
 ```bash
 sf project deploy start \
     --manifest anonymization/manifest/package-architecture-v2-Portugal.xml \
-    --post-destructive-changes anonymization/manifest/destructiveChanges-architecture-v2.xml \
-    --ignore-warnings --dry-run --target-org <alias>
+    --post-destructive-changes anonymization/manifest/destructiveChanges-architecture-v2-Portugal.xml \
+    --ignore-warnings --test-level NoTestRun --target-org <alias>
 ```
+
+3. Assign `TEKCO_AnonymizationAdmin_PT` (Step 1 below).
 
 | Deleted | Replaced by |
 |---|---|
@@ -133,7 +143,8 @@ sf project deploy start \
 | `TEKCO_AnonymizationBatchUtils` | `TEKCO_AnonymizationGuard` + `TEKCO_AnonymizationConfigSelector` |
 
 `package-architecture-v2-Portugal.xml` is the current Portugal package: the 20 production classes,
-the LWC, the five objects with their fields, the app, the permission set, the custom permissions,
+the LWC, the five objects with their fields, the app, the `TEKCO_AnonymizationAdmin_PT` permission
+set, the `TEKCO_AnonymizeData` custom permission,
 the 16 shared patterns, the `ALH_Portugal` org config and the 21 `ALH_*` field configs. It
 overwrites the org's `ALH_*` records of the same name: retrieve them first if they were edited in
 Setup. The older `package-architecture-Portugal.xml` deploys no CustomMetadata records at all.
@@ -145,7 +156,8 @@ Setup. The older `package-architecture-Portugal.xml` deploys no CustomMetadata r
 ### Step 1 — Assign the permission set
 
 Grant **TEKCO Anonymization Admin** to every user who needs the tool
-(**Setup → Users → Permission Set Assignments**).
+(**Setup → Users → Permission Set Assignments**). In Portugal it is **TEKCO Anonymization Admin PT**
+(`TEKCO_AnonymizationAdmin_PT`).
 
 ### Step 2 — Make the tab reachable
 
