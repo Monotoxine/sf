@@ -423,7 +423,7 @@ a job here has no side effect on bypass flags**, because none were ever raised.
 
 ### Field configs
 
-21 records across 4 objects.
+67 records across 18 objects.
 
 | Developer name | Object | Field | Record type | Pattern | History |
 |---|---|---|---|---|---|
@@ -448,6 +448,68 @@ a job here has no side effect on bypass flags**, because none were ever raised.
 | `ALH_Case_ContentDocument` | Case | — | — | `DELETE_CONTENT_DOCUMENT` | yes |
 | `ALH_Address` | `ALH_Address__c` | `Street__c` | Patient_Address_Record_Type | `ADDRESS_STREET_RANDOM` | yes |
 | `ALH_Prescription_ContentDocument` | `ALH_Prescription__c` | — | — | `DELETE_CONTENT_DOCUMENT` | yes |
+| `ALH_Patient_HealthNumber` | Account | `ALH_HealthNumber__c` | Patient | `SSN_UNIQUE` | yes |
+| `ALH_Prescriber_FirstName` | Account | `FirstName` | Prescriber | `NAME_FIRST_LETTER` | yes |
+| `ALH_Prescriber_LastName` | Account | `LastName` | Prescriber | `NAME_FIRST_LETTER` | yes |
+| `ALH_Prescriber_NationalIdCode` | Account | `ALH_NationalIdentificationCode__c` | Prescriber | `ZERO_MASK` | yes |
+| `ALH_SalesContact_Email` | Contact | `Email` | ALH_SalesContact | `EMAIL_PLUS_SFID` | yes |
+| `ALH_SalesContact_Phone` | Contact | `Phone` | ALH_SalesContact | `PHONE_MASK` | yes |
+| `ALH_SalesContact_MobilePhone` | Contact | `MobilePhone` | ALH_SalesContact | `PHONE_MASK` | yes |
+| `ALH_SalesContact_LastName` | Contact | `LastName` | ALH_SalesContact | `NAME_FIRST_LETTER_SFID` | yes |
+| `ALH_Case_SuppliedEmail` | Case | `SuppliedEmail` | Standard | `EMAIL_PLUS_SFID` | yes |
+| `ALH_Case_SuppliedName` | Case | `SuppliedName` | Standard | `NAME_FIRST_LETTER_SFID` | yes |
+| `ALH_CaseComment_Body` | CaseComment | `CommentBody` | all | `LOREM_IPSUM` | no |
+| `ALH_EmailMessage` | EmailMessage | `TextBody` (filter `ParentId != null`) | all | `EMAIL_MESSAGE_DELETE` | no |
+| `ALH_Address_ShortStreet` | `ALH_Address__c` | `Short_Street_Field__c` | Patient_Address_Record_Type | `ADDRESS_STREET_RANDOM` | yes |
+| `ALH_Address_Name` | `ALH_Address__c` | `Name` | Patient_Address_Record_Type | `ADDRESS_STREET_RANDOM` | yes |
+| `ALH_Lead_PatientSSN` | Lead | `ALH_PatientSSN__c` | Patient | `SSN_UNIQUE` | yes |
+| `ALH_Lead_LastName` | Lead | `LastName` | Patient | `NAME_FIRST_LETTER_SFID` | yes |
+| `ALH_Lead_Phone` | Lead | `Phone` | Patient | `PHONE_MASK` | yes |
+| `ALH_Lead_Description` | Lead | `Description` | Patient | `LOREM_IPSUM` | yes |
+| `ALH_Bank_AccountNumber` | `ALH_BankInformation__c` | `BankAccountNumber__c` | all | `ZERO_MASK` | no |
+| `ALH_Bank_Key` | `ALH_BankInformation__c` | `BankKey__c` | all | `ZERO_MASK` | no |
+| `ALH_Bank_ControlKey` | `ALH_BankInformation__c` | `BankControlKey__c` | all | `ZERO_MASK` | no |
+| `ALH_Bank_HolderName` | `ALH_BankInformation__c` | `BankHolderName__c` | all | `NAME_FIRST_LETTER_SFID` | no |
+| `ALH_SMS_Mobile` | `Marketing_Cloud_SMS_Delivery_Info__c` | `Mobile__c` | all | `PHONE_MASK` | no |
+| `ALH_SMS_MessageText` | `Marketing_Cloud_SMS_Delivery_Info__c` | `MessageText__c` | all | `CLEAR` | no |
+| `ALH_Task_OdigoPhone` | Task | `OdigoCti__Phone_number__c` | StandardTask | `PHONE_MASK` | no |
+| `ALH_Task_Description` | Task | `Description` | CarePlanTask, StandardTask | `LOREM_IPSUM` | no |
+| `ALH_Event_Description` | Event | `Description` | ALH_SalesClosedCommercialVisitEvent, ALH_SalesCommercialVisitEvent, ALH_SalesEvent | `LOREM_IPSUM` | no |
+| `ALH_Note_Body` | Note | `Body` | all | `LOREM_IPSUM` | no |
+| `ALH_WorkOrder_Street` | WorkOrder | `Street` | ALH_LimitedAccessWorkOrder, ALH_StandardWorkOrder | `ADDRESS_STREET_RANDOM` | yes |
+| `ALH_WorkOrder_Description` | WorkOrder | `Description` | all | `LOREM_IPSUM` | yes |
+| `ALH_WorkOrder_InternalComment` | WorkOrder | `ALH_InternalComment__c` | all | `LOREM_IPSUM` | yes |
+| `ALH_ServiceAppointment_Street` | ServiceAppointment | `Street` | ALH_StandardServiceAppointment | `ADDRESS_STREET_RANDOM` | yes |
+| `ALH_ServiceAppointment_Description` | ServiceAppointment | `Description` | ALH_StandardServiceAppointment | `LOREM_IPSUM` | yes |
+| `ALH_CandidatePatient_GivenName` | `HealthCloudGA__CandidatePatient__c` | `HealthCloudGA__GivenName1__c` | all | `NAME_FIRST_LETTER_SFID` | yes |
+| `ALH_CandidatePatient_FamilyName` | `HealthCloudGA__CandidatePatient__c` | `HealthCloudGA__FamilyName1__c` | all | `NAME_FIRST_LETTER_SFID` | yes |
+| `ALH_CandidatePatient_MRN` | `HealthCloudGA__CandidatePatient__c` | `HealthCloudGA__MedicalRecordNumber__c` | all | `ZERO_MASK` | yes |
+| `ALH_CandidatePatient_Address` | `HealthCloudGA__CandidatePatient__c` | `HealthCloudGA__Address1Line1__c` | all | `ADDRESS_STREET_RANDOM` | yes |
+| `ALH_CandidatePatient_Name` | `HealthCloudGA__CandidatePatient__c` | `HealthCloudGA__Name__c` | all | `LOREM_IPSUM` | yes |
+| `ALH_EhrRelatedPerson_GivenName` | `HealthCloudGA__EhrRelatedPerson__c` | `HealthCloudGA__GivenName1__c` | all | `NAME_FIRST_LETTER_SFID` | yes |
+| `ALH_EhrRelatedPerson_FamilyName` | `HealthCloudGA__EhrRelatedPerson__c` | `HealthCloudGA__FamilyName1__c` | all | `NAME_FIRST_LETTER_SFID` | yes |
+| `ALH_User_FirstName` | User | `FirstName` | all | `NAME_FIRST_LETTER_SFID` | yes |
+| `ALH_User_LastName` | User | `LastName` | all | `NAME_FIRST_LETTER_SFID` | yes |
+| `ALH_User_Email` | User | `Email` | all | `EMAIL_PLUS_SFID` | yes |
+| `ALH_User_Username` | User | `Username` | all | `EMAIL_PLUS_SFID_SUBDOMAIN` | yes |
+| `ALH_User_Phone` | User | `Phone` | all | `PHONE_MASK` | yes |
+| `ALH_User_MobilePhone` | User | `MobilePhone` | all | `PHONE_MASK` | yes |
+
+The six `ALH_User_*` rules carry the same filter as the TEKCO User rules
+(`Profile.UserLicense.Name like 'Customer Community%' AND (NOT Email LIKE '%airliquide.com%')`), so
+only community users outside Air Liquide are anonymized. Internal and integration users are left
+alone.
+
+On User, `ALH_Brand__c` is a picklist (`VitalAire`, `GasOxmed`), not a lookup to the brand
+object, so the brand selection does not apply to User: every user matching the filter is in scope,
+and the preview says so ("Brand filter not applicable on: User"). To limit a run to one brand, add
+the condition to the rules' additional filter, for example `AND ALH_Brand__c = 'VitalAire'`.
+
+Child objects reach their patient through a parent lookup (for By ID): `AccountId` on Case, Task,
+Event, WorkOrder and ServiceAppointment, `Parent.AccountId` on CaseComment and EmailMessage,
+`Patient__c` on `ALH_Address__c` and `ALH_BankInformation__c`, `ParentId` on Note, and the Health
+Cloud account lookups on the two `HealthCloudGA__*` objects. Contact, Lead, User and the SMS object
+have no parent: By ID reaches them only through their own IDs.
 
 Because `TEKCO_ExternalIdFields__c` is set, the five `EMAIL_PLUS_EXTERNALID` configs and the two
 `NAME_FIRST_LETTER` configs key on `ALH_ExternalSystemID__c` — step 2 of the chain in section 8 —
@@ -456,8 +518,8 @@ confirm it.
 
 ### What a run looks like
 
-Field steps first, one per object carrying at least one field rule — Account, Contact, Case,
-`ALH_Address__c`. Then one file-deletion step per `DELETE_CONTENT_DOCUMENT` config:
+Field steps first, one per object carrying at least one field rule (Account, Contact, Case,
+`ALH_Address__c`, Lead, User, EmailMessage and the others in the table above). Then one file-deletion step per `DELETE_CONTENT_DOCUMENT` config:
 `ALH_Case_ContentDocument` and `ALH_Prescription_ContentDocument`. Then one history step per
 object whose rules ask for history deletion.
 

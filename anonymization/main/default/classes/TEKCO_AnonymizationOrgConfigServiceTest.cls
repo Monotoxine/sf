@@ -205,6 +205,32 @@ private class TEKCO_AnonymizationOrgConfigServiceTest {
     }
 
     @isTest
+    static void brandFieldPath_brandObjectModeIgnoresAFieldThatIsNotALookupToTheBrandObject() {
+        TEKCO_AnonymizationOrgConfigService.OrgConfig cfg = tekcoModeConfig();
+        cfg.brandObjectApiName       = 'Account';
+        cfg.brandCodeField           = 'Name';
+        cfg.brandLookupFieldOnRecord = 'Name';
+        TEKCO_AnonymizationOrgConfigService.setConfigForTest(cfg);
+
+        System.assertEquals(null, TEKCO_AnonymizationOrgConfigService.brandFieldPath('Account'),
+            'A text field named like the lookup must not become a relationship path');
+        System.assertEquals(null,
+            TEKCO_AnonymizationOrgConfigService.buildBrandCondition('Account', new List<String>{ 'B1' }));
+        System.assertEquals(TEKCO_AnonymizationOrgConfigService.NO_BRAND,
+            TEKCO_AnonymizationOrgConfigService.brandOf(new Account(Name = 'B1')));
+
+        cfg.brandLookupFieldOnRecord = 'ParentId';
+        TEKCO_AnonymizationOrgConfigService.setConfigForTest(cfg);
+        System.assertEquals('ParentId.Name', TEKCO_AnonymizationOrgConfigService.brandFieldPath('Account'),
+            'A lookup to the brand object keeps its path');
+
+        cfg.brandObjectApiName = 'Contact';
+        TEKCO_AnonymizationOrgConfigService.setConfigForTest(cfg);
+        System.assertEquals(null, TEKCO_AnonymizationOrgConfigService.brandFieldPath('Account'),
+            'A lookup to another object is not the brand');
+    }
+
+    @isTest
     static void buildBrandCondition_nullWhenObjectCarriesNoBrandField() {
         TEKCO_AnonymizationOrgConfigService.setConfigForTest(tekcoModeConfig());
 

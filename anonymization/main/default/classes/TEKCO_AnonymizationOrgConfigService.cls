@@ -228,10 +228,20 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
         if (cfg.usesBrandObject()) {
             if (String.isBlank(cfg.brandLookupFieldOnRecord) || String.isBlank(cfg.brandCodeField)) return null;
             String lookupFieldApiName = cfg.brandLookupFieldOnRecord.replaceAll('__r$', '__c');
-            if (!hasField(objectApiName, lookupFieldApiName)) return null;
+            if (!isLookupTo(objectApiName, lookupFieldApiName, cfg.brandObjectApiName)) return null;
             return cfg.brandLookupFieldOnRecord + '.' + cfg.brandCodeField;
         }
         return hasField(objectApiName, BRAND_FIELD) ? BRAND_FIELD : null;
+    }
+
+    private static Boolean isLookupTo(String objectApiName, String fieldApiName, String targetObjectApiName) {
+        if (!hasField(objectApiName, fieldApiName)) return false;
+        Schema.DescribeFieldResult field = getFieldMap(objectApiName).get(fieldApiName.toLowerCase()).getDescribe();
+        if (field.getType() != Schema.DisplayType.REFERENCE) return false;
+        for (Schema.SObjectType target : field.getReferenceTo()) {
+            if (String.valueOf(target).equalsIgnoreCase(targetObjectApiName)) return true;
+        }
+        return false;
     }
 
     public static String brandOf(SObject record) {

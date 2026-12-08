@@ -5,7 +5,7 @@
      Apex, the LWC, the five objects and all 39 of their fields, the four layouts, the tab, the
      app, the permission set TEKCO_AnonymizationAdmin_PT, the TEKCO_AnonymizeData custom
      permission, the 16 shared pattern records, the
-     ALH_Portugal org config record and the 21 ALH_* field configs.
+     ALH_Portugal org config record and the 67 ALH_* field configs.
 
      THE FIELD CONFIGS: only the ALH_* records, written for Portugal's data model (ALH_Brand__c
      brand object, ALH_Address__c, ALH_Prescription__c, Hospital / Patient / Prescriber record
@@ -156,14 +156,38 @@
         <members>TEKCO_AnonymizationPattern.SSN_UNIQUE</members>
         <members>TEKCO_AnonymizationPattern.ZERO_MASK</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Address</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Address_Name</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Address_ShortStreet</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Bank_AccountNumber</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Bank_ControlKey</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Bank_HolderName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Bank_Key</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_CandidatePatient_Address</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_CandidatePatient_FamilyName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_CandidatePatient_GivenName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_CandidatePatient_MRN</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_CandidatePatient_Name</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_CaseComment_Body</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Case_ContentDocument</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Case_Description</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Case_SuppliedEmail</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Case_SuppliedName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_EhrRelatedPerson_FamilyName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_EhrRelatedPerson_GivenName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_EmailMessage</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Event_Description</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_HCI_Email</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_HCI_FiscalNumber</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_HCI_Phone</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_IndustriesBusiness_Email</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Lead_Description</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Lead_LastName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Lead_PatientSSN</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Lead_Phone</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Note_Body</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_Description</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_FirstName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_HealthNumber</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_LastName</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_PersonEmail</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_PersonHomePhone</members>
@@ -171,11 +195,33 @@
         <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_PersonMobilePhone</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Patient_SocialSecurityNumber</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Prescriber_Email</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Prescriber_FirstName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Prescriber_LastName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Prescriber_NationalIdCode</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Prescriber_PersonEmail</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Prescriber_PersonMailingStreet</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Prescriber_PersonMobilePhone</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Prescriber_Phone</members>
         <members>TEKCO_AnonymizationFieldConfig.ALH_Prescription_ContentDocument</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_SMS_MessageText</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_SMS_Mobile</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_SalesContact_Email</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_SalesContact_LastName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_SalesContact_MobilePhone</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_SalesContact_Phone</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_ServiceAppointment_Description</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_ServiceAppointment_Street</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Task_Description</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_Task_OdigoPhone</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_User_Email</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_User_FirstName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_User_LastName</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_User_MobilePhone</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_User_Phone</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_User_Username</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_WorkOrder_Description</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_WorkOrder_InternalComment</members>
+        <members>TEKCO_AnonymizationFieldConfig.ALH_WorkOrder_Street</members>
         <members>TEKCO_AnonymizationOrgConfig.ALH_Portugal</members>
         <name>CustomMetadata</name>
     </types>
