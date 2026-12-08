@@ -8,6 +8,7 @@ concurrent-run refusal, and the scheduler.
 |---|---|
 | [`DEPLOYMENT.md`](DEPLOYMENT.md) | Deploying to a standard TEKCO org |
 | [`USAGE.md`](USAGE.md) | Using the tool day to day: scope, preview, launch, monitoring, By ID, limitations |
+| [`MONITORING.md`](MONITORING.md) | SOQL to follow a run: jobs per step, audit log, bypass, what a run left behind |
 | [`CONFIGURATION.md`](CONFIGURATION.md) | Patterns and field rules: what is anonymized, how, and how to add a rule |
 | [`DEPLOYMENT_NON_STANDARD_ORG.md`](DEPLOYMENT_NON_STANDARD_ORG.md) | An org that does not follow the TEKCO schema. Portugal (ALH) is the example |
 | [`SOLUTION_AND_ARCHITECTURE.md`](SOLUTION_AND_ARCHITECTURE.md) | How the tool is built, and where to make a change |

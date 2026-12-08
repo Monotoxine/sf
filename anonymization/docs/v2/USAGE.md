@@ -120,7 +120,7 @@ types, excluded fields and fields whose history is kept.
 A launch is refused while another run is in progress, with a message that names the run, who
 started it and when:
 
-> An anonymization run is already in progress (AL-000123, started by … on …). Two runs at once
+> An anonymization run is already in progress (ANON-0000123, started by … on …). Two runs at once
 > would leave the automation bypass in an inconsistent state. Wait for it to finish.
 
 The reason is the bypass. A run saves the current bypass values as the "original" ones. If a
@@ -184,7 +184,7 @@ Read **Error Message** (`TEKCO_ErrorMessage__c`) on the audit log record, for ex
 Console > Query Editor:
 
 ```sql
-SELECT Name, TEKCO_Status__c, TEKCO_ErrorMessage__c FROM TEKCO_AnonymizationAuditLog__c WHERE Name = 'AL-000123'
+SELECT Name, TEKCO_Status__c, TEKCO_ErrorMessage__c FROM TEKCO_AnonymizationAuditLog__c WHERE Name = 'ANON-0000123'
 ```
 
 The record also opens at `/lightning/r/TEKCO_AnonymizationAuditLog__c/<Id>/view`; the Id is in the
