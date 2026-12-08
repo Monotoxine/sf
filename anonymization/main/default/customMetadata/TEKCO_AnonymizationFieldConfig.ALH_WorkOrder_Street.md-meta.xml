@@ -36,6 +36,6 @@
     </values>
     <values>
         <field>TEKCO_RecordTypeDeveloperName__c</field>
-        <value xsi:type="xsd:string">ALH_LimitedAccessWorkOrder,ALH_StandardWorkOrder</value>
+        <value xsi:nil="true"/>
     </values>
 </CustomMetadata>
