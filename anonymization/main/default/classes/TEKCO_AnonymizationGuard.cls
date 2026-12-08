@@ -276,7 +276,7 @@ public inherited sharing class TEKCO_AnonymizationGuard {
             } else {
                 try {
                     Database.query('SELECT Id FROM ' + objectApiName + ' WHERE ' + lookup + ' = null LIMIT 0');
-                    if (!leadsTo(objectApiName, lookup, parent)) {
+                    if (!TEKCO_AnonymizationOrgConfigService.leadsTo(objectApiName, lookup, parent)) {
                         problem = objectApiName + '.' + lookup + ' does not point to ' + parent;
                     }
                 } catch (Exception e) {
@@ -291,38 +291,6 @@ public inherited sharing class TEKCO_AnonymizationGuard {
             }
         }
         return warnings;
-    }
-
-    /** True when a lookup path such as "Parent.AccountId" ends on the parent object. */
-    private static Boolean leadsTo(String objectApiName, String path, String parentObject) {
-        Set<String> currentObjects = new Set<String>{ objectApiName };
-        List<String> segments = path.split('\\.');
-        for (Integer i = 0; i < segments.size(); i++) {
-            Boolean last = i == segments.size() - 1;
-            Set<String> next = new Set<String>();
-            for (String obj : currentObjects) {
-                Map<String, Schema.SObjectField> fields = TEKCO_AnonymizationOrgConfigService.getFieldMap(obj);
-                if (fields == null) continue;
-                for (Schema.SObjectField f : fields.values()) {
-                    Schema.DescribeFieldResult d = f.getDescribe();
-                    Boolean matches = last
-                        ? d.getName().equalsIgnoreCase(segments[i])
-                        : segments[i].equalsIgnoreCase(d.getRelationshipName());
-                    if (!matches) continue;
-                    for (Schema.SObjectType target : d.getReferenceTo()) {
-                        next.add(target.getDescribe().getName());
-                    }
-                }
-            }
-            if (last) {
-                for (String target : next) {
-                    if (target.equalsIgnoreCase(parentObject)) return true;
-                }
-                return false;
-            }
-            currentObjects = next;
-        }
-        return false;
     }
 
     private static String describe(List<TEKCO_AnonymizationFieldConfig__mdt> configs) {

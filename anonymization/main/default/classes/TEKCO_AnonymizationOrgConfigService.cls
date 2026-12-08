@@ -228,18 +228,38 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
         if (cfg.usesBrandObject()) {
             if (String.isBlank(cfg.brandLookupFieldOnRecord) || String.isBlank(cfg.brandCodeField)) return null;
             String lookupFieldApiName = cfg.brandLookupFieldOnRecord.replaceAll('__r$', '__c');
-            if (!isLookupTo(objectApiName, lookupFieldApiName, cfg.brandObjectApiName)) return null;
+            if (!leadsTo(objectApiName, lookupFieldApiName, cfg.brandObjectApiName)) return null;
             return cfg.brandLookupFieldOnRecord + '.' + cfg.brandCodeField;
         }
         return hasField(objectApiName, BRAND_FIELD) ? BRAND_FIELD : null;
     }
 
-    private static Boolean isLookupTo(String objectApiName, String fieldApiName, String targetObjectApiName) {
-        if (!hasField(objectApiName, fieldApiName)) return false;
-        Schema.DescribeFieldResult field = getFieldMap(objectApiName).get(fieldApiName.toLowerCase()).getDescribe();
-        if (field.getType() != Schema.DisplayType.REFERENCE) return false;
-        for (Schema.SObjectType target : field.getReferenceTo()) {
-            if (String.valueOf(target).equalsIgnoreCase(targetObjectApiName)) return true;
+    public static Boolean leadsTo(String objectApiName, String path, String targetObjectApiName) {
+        if (String.isBlank(path) || String.isBlank(targetObjectApiName)) return false;
+        Set<String> currentObjects = new Set<String>{ objectApiName };
+        List<String> segments = path.split('\\.');
+        for (Integer i = 0; i < segments.size() - 1; i++) {
+            Set<String> next = new Set<String>();
+            for (String obj : currentObjects) {
+                Map<String, Schema.SObjectField> fields = getFieldMap(obj);
+                if (fields == null) continue;
+                for (Schema.SObjectField f : fields.values()) {
+                    Schema.DescribeFieldResult d = f.getDescribe();
+                    if (!segments[i].equalsIgnoreCase(d.getRelationshipName())) continue;
+                    for (Schema.SObjectType target : d.getReferenceTo()) {
+                        next.add(target.getDescribe().getName());
+                    }
+                }
+            }
+            currentObjects = next;
+        }
+        String lastField = segments[segments.size() - 1].toLowerCase();
+        for (String obj : currentObjects) {
+            Map<String, Schema.SObjectField> fields = getFieldMap(obj);
+            if (fields == null || !fields.containsKey(lastField)) continue;
+            for (Schema.SObjectType target : fields.get(lastField).getDescribe().getReferenceTo()) {
+                if (target.getDescribe().getName().equalsIgnoreCase(targetObjectApiName)) return true;
+            }
         }
         return false;
     }

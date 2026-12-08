@@ -231,6 +231,18 @@ private class TEKCO_AnonymizationOrgConfigServiceTest {
     }
 
     @isTest
+    static void leadsTo_followsTheLookupPathToItsTarget() {
+        System.assert(TEKCO_AnonymizationOrgConfigService.leadsTo('Contact', 'AccountId', 'Account'));
+        System.assert(TEKCO_AnonymizationOrgConfigService.leadsTo('Contact', 'Account.ParentId', 'Account'));
+        System.assert(!TEKCO_AnonymizationOrgConfigService.leadsTo('Contact', 'LastName', 'Account'),
+            'A text field leads nowhere');
+        System.assert(!TEKCO_AnonymizationOrgConfigService.leadsTo('Contact', 'Account.Name', 'Account'));
+        System.assert(!TEKCO_AnonymizationOrgConfigService.leadsTo('Contact', 'AccountId', 'Case'),
+            'A lookup to another object is not a path to the target');
+        System.assert(!TEKCO_AnonymizationOrgConfigService.leadsTo('Contact', 'No_Such__c', 'Account'));
+    }
+
+    @isTest
     static void buildBrandCondition_nullWhenObjectCarriesNoBrandField() {
         TEKCO_AnonymizationOrgConfigService.setConfigForTest(tekcoModeConfig());
 
