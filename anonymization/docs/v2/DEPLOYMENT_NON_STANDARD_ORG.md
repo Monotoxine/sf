@@ -2,7 +2,7 @@
 
 ## When to use this document
 
-[`DEPLOYMENT_AND_USAGE.md`](DEPLOYMENT_AND_USAGE.md) covers a **standard org** — one following
+[`DEPLOYMENT.md`](DEPLOYMENT.md) covers a **standard org** — one following
 the TEKCO schema conventions: brands as a picklist on `Account`, `TEKCO_FunctionalId__c` as the
 functional identifier, `TEKCO_BypassSettings__c` driving the automation bypass.
 
@@ -33,7 +33,7 @@ Portugal example, and troubleshooting.
 
 ## 1. Prerequisites
 
-Everything in [§1 of the standard guide](DEPLOYMENT_AND_USAGE.md#1-prerequisites) still applies —
+Everything in [§1 of the standard guide](DEPLOYMENT.md#1-prerequisites) still applies —
 in particular enabling **Delete Field History**, without which history records are silently left
 in place. The following are additional.
 

@@ -8,7 +8,7 @@ There are two types:
 - `TEKCO_AnonymizationPattern__mdt`: **how** a value is transformed.
 - `TEKCO_AnonymizationFieldConfig__mdt`: **which** field gets which pattern. One record per rule.
 
-How to run the tool is in [`DEPLOYMENT_AND_USAGE.md`](DEPLOYMENT_AND_USAGE.md). Per-org settings
+How to run the tool is in [`USAGE.md`](USAGE.md). Per-org settings
 (`TEKCO_AnonymizationOrgConfig__mdt`) are in
 [`DEPLOYMENT_NON_STANDARD_ORG.md`](DEPLOYMENT_NON_STANDARD_ORG.md).
 

@@ -4,7 +4,7 @@ What to run by hand in a sandbox to validate the tool before trusting it with re
 Written against what is actually implemented today; every expected result below comes from the
 code, not from intent.
 
-Companion to [`DEPLOYMENT_AND_USAGE.md`](DEPLOYMENT_AND_USAGE.md). Where a case fails, that guide
+Companion to [`DEPLOYMENT.md`](DEPLOYMENT.md) and [`USAGE.md`](USAGE.md). Where a case fails, those guides
 and [`DEPLOYMENT_NON_STANDARD_ORG.md`](DEPLOYMENT_NON_STANDARD_ORG.md) carry the remediation.
 
 ---

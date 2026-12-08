@@ -1,7 +1,7 @@
 # Data Anonymization — Solution and Architecture
 
-Reference for how the tool is built. For deploying and operating it, see
-[`DEPLOYMENT_AND_USAGE.md`](DEPLOYMENT_AND_USAGE.md); for an org that is not a standard TEKCO org, see
+Reference for how the tool is built. For deploying it, see [`DEPLOYMENT.md`](DEPLOYMENT.md); for
+operating it, [`USAGE.md`](USAGE.md); for an org that is not a standard TEKCO org, see
 [`DEPLOYMENT_NON_STANDARD_ORG.md`](DEPLOYMENT_NON_STANDARD_ORG.md).
 
 ---
@@ -347,4 +347,4 @@ existed have it blank, and the queries fall back to the old test for those.
 - **Aborting a job by hand leaves the bypass raised until the next launch.** `finish()` never
   runs. Each run stores the launcher's bypass values on its audit log; the next launch restores
   them and closes the aborted run as `Aborted` — see
-  [`DEPLOYMENT_AND_USAGE.md`](DEPLOYMENT_AND_USAGE.md).
+  [`USAGE.md`](USAGE.md), section 6.

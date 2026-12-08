@@ -1,117 +1,9 @@
-# Data Anonymization: Deployment and Usage
+# Data Anonymization: Usage
 
-This guide covers a standard TEKCO org. For an org that does not follow the TEKCO schema
-conventions (Portugal, for example), follow [`DEPLOYMENT_NON_STANDARD_ORG.md`](DEPLOYMENT_NON_STANDARD_ORG.md)
-for sections 1 to 5 instead.
+How to use the tool once it is deployed. Deployment is in [`DEPLOYMENT.md`](DEPLOYMENT.md), the
+rules themselves in [`CONFIGURATION.md`](CONFIGURATION.md).
 
-Related pages:
-
-- [`CONFIGURATION.md`](CONFIGURATION.md): patterns, field rules, and how to add or change a rule.
-- [`SOLUTION_AND_ARCHITECTURE.md`](SOLUTION_AND_ARCHITECTURE.md): how the tool is built.
-
-## At a glance
-
-| # | Step | When |
-|---|---|---|
-| 1 | Prerequisites | Once, then after each refresh |
-| 2 | Deploy the package | Each deployment |
-| 3 | Post-deployment steps | Each deployment |
-| 4 | Sandbox refresh checklist | After each refresh |
-| 5 | Open the interface | Each deployment |
-
-Sections 6 onwards explain how to use the tool.
-
----
-
-# Part 1: Deployment
-
-## 1. Prerequisites
-
-### The org must be a sandbox
-
-Every entry point calls `TEKCO_AnonymizationOrgConfigService.assertIsSandbox()`, and every batch
-checks it again in `start()`. You can deploy to production, but nothing can be launched there.
-
-### Enable Delete Field History
-
-Deleting field history needs a permission that Salesforce does not enable by default. Without it,
-history rows stay in place, even on fields where `TEKCO_DeleteHistory__c` is checked, and nothing
-warns you.
-
-1. **Setup > User Interface**: check **Enable "Delete Field History" User Permission**, then Save.
-2. **Setup > Permission Sets > TEKCO Anonymization Admin > System Permissions**: enable
-   **Delete Field History**, then Save.
-
-Do both again after each sandbox refresh.
-
-### The org needs free data storage
-
-A run starts by inserting an audit log record. If data storage is full, that insert fails with
-`STORAGE_LIMIT_EXCEEDED` and the run does not start (the bypass is put back first). To free space,
-use a Bulk API **hard delete**: a normal delete frees nothing until the recycle bin is emptied.
-The tool cannot free space itself, because it updates records instead of deleting them.
-
-## 2. Deploying the package
-
-```bash
-sf project deploy start --manifest anonymization/manifest/package.xml --target-org <alias>
-```
-
-## 3. Post-deployment steps
-
-### Step 1: Assign the permission set
-
-Give **TEKCO Anonymization Admin** to every user who needs the tool
-(**Setup > Users > Permission Set Assignments**). It grants the `TEKCO_AnonymizeData` custom
-permission. Without it, the interface does not load.
-
-### Step 2: Add the tab to the app
-
-**Setup > App Manager**, edit the Lightning app (for example **Run Teams Tools**),
-**Navigation Items**, add **TEKCO Data Anonymization**, then Save.
-
-### Step 3: Enable Delete Field History
-
-Both parts, as described in section 1.
-
-### Step 4: Check the configuration
-
-Open the tool and click **Check Configuration** (section 6). It is the quickest way to confirm the
-deployment worked, and the only way to find a rule that points to an object or field missing
-from this org.
-
-## 4. Sandbox refresh checklist
-
-A refresh brings the org back to the production state. After each one:
-
-- [ ] Redeploy: `sf project deploy start --manifest anonymization/manifest/package.xml --target-org <alias>`
-- [ ] Assign the **TEKCO Anonymization Admin** permission set again.
-- [ ] Enable **Delete Field History** again, at org level and on the permission set.
-- [ ] Check that the tab is in the app.
-- [ ] Click **Check Configuration**. It must come back clean.
-- [ ] Run **Preview Scope** and look at a **before/after sample** for at least one object before
-      launching anything.
-
-## 5. Opening the interface
-
-The tool is on the **TEKCO Data Anonymization** tab.
-
-You need the **TEKCO Anonymize Data** custom permission. Without it, the page shows a red banner
-and nothing else. Every server endpoint checks it too, including the read-only ones, because they
-read personal data from many objects.
-
-The page has two tabs:
-
-- **By Criteria**: anonymize by brand, object and record type.
-- **By ID (DataMig)**: anonymize a list of record IDs or external IDs.
-
-Both use the same engine. Only the way the records are selected differs.
-
----
-
-# Part 2: Using the tool
-
-## 6. Checking the configuration
+## 1. Checking the configuration
 
 **Check Configuration** is the first button on the By Criteria tab. Click it after any change to
 the Custom Metadata.
@@ -133,7 +25,7 @@ DeveloperName of the rule so you can find it in Setup.
 **What it does not catch**: a filter that is valid but wrong, or a pattern that works but does
 the wrong thing. Only the before/after sample shows those.
 
-## 7. Choosing the scope (By Criteria)
+## 2. Choosing the scope (By Criteria)
 
 ### Brands
 
@@ -160,9 +52,9 @@ configured object.** Changing the selection refreshes the Record Types list.
 Shown only when the selected objects have rules for specific record types. Empty means every
 record type.
 
-## 8. Previewing
+## 3. Previewing
 
-### 8.1 Scope preview: how many records
+### 3.1 Scope preview: how many records
 
 **Preview Scope** counts the records in scope for each object, with the brand and record type
 filters applied, and loads the list of fields that will change.
@@ -170,7 +62,7 @@ filters applied, and loads the list of fields that will change.
 Objects that only have files to delete show a dark badge. Their count is the number of **parent
 records that have files**, not the number of files.
 
-### 8.2 Before/after sample: what the values become
+### 3.2 Before/after sample: what the values become
 
 Pick an object in **Object to sample** and click **Show sample**.
 
@@ -183,7 +75,7 @@ This is the only way to catch a pattern that is configured and active but does t
 It was added after a run ended in `Success` with the target e-mail addresses left as they were.
 Look at the sample before every run on a configuration you have not used before.
 
-## 9. Reviewing the fields
+## 4. Reviewing the fields
 
 The **Fields to Anonymize** table lists every field that will change, grouped by object. Use
 **Filter by field** and **Record Type** to shorten a long list.
@@ -206,7 +98,7 @@ whole list. **Del. History: Select All** only ticks fields whose rule has
 Unticking a rule excludes it by its DeveloperName, so two rules on the same field are excluded
 separately. The **Scope** column tells them apart.
 
-## 10. Launching
+## 5. Launching
 
 Click the red **Launch Anonymization**. A confirmation window lists the brands, objects, record
 types, excluded fields and fields whose history is kept.
@@ -245,7 +137,7 @@ bypass is put back before the error is shown.
 If the org config leaves `TEKCO_BypassObjectApiName__c` empty (Portugal), the tool never touches
 the bypass.
 
-## 11. Monitoring
+## 6. Monitoring
 
 The run happens in the background. The page refreshes every 5 seconds while a run is in progress.
 
@@ -317,7 +209,7 @@ the new value differs from the current one. A run that ends with errors is fine,
 again only processes what is left. Abort only if you really have to, then launch again or clear
 the flags straight away.
 
-## 12. Scheduling a run
+## 7. Scheduling a run
 
 `TEKCO_AnonymizationScheduler` lets you run the tool after each refresh.
 
@@ -350,7 +242,7 @@ bypass setting named in the org config (`TEKCO_BypassSettings__c` in a TEKCO org
 waits, then gets refused and logs a `Refused` run. Check **Setup > Scheduled Jobs** for duplicates
 anyway. Launches from the interface do not take this lock.
 
-## 13. Using the By ID (DataMig) tab
+## 8. Using the By ID (DataMig) tab
 
 Use it to anonymize specific records with no brand filter. It is the recommended way after a data
 migration.
@@ -389,13 +281,13 @@ Finds every record in scope without starting anything:
 you paste Contact, Case or User IDs, those records are anonymized but nothing below them is. For
 example, pasting Case IDs leaves their emails as they are, because `Case_EmailMessage` reaches
 emails through the Account (`Parent.AccountId`), not through the Case. Paste the Account IDs
-instead. See section 14.
+instead. See section 9.
 
 The before/after sample works here too. Nothing is written at this step.
 
 ### Step 4: Review the fields
 
-Same as section 9.
+Same as section 4.
 
 ### Step 5: Launch
 
@@ -406,7 +298,7 @@ label `BY_ID (N record(s))`.
 The sandbox check, the one-run-at-a-time rule and the bypass work exactly as in By Criteria: both
 tabs use the same launch code.
 
-## 14. Known limitations
+## 9. Known limitations
 
 ### No resume after a failure
 
@@ -417,7 +309,7 @@ differ are written.
 
 ### Failed records are not all listed past 200 errors
 
-The counters stay exact. The list of failed records stops at the limits given in section 11.
+The counters stay exact. The list of failed records stops at the limits given in section 6.
 
 ### Only what is configured is anonymized
 
@@ -472,14 +364,14 @@ The tool stops at the limit and reports what was left instead of failing. Launch
 ### Aborting a job leaves the bypass on until the next launch
 
 `finish()` never runs, so the bypass is only put back at the next launch, from the values saved
-on the aborted run's audit log. See section 11.
+on the aborted run's audit log. See section 6.
 
 ### `ADDRESS_STREET_RANDOM` on a street with no number
 
 A street with no digit is left as it is and counted as not modified. Any other street has its
 first number replaced.
 
-## 15. Where things live
+## 10. Where things live
 
 | What | Class |
 |---|---|
