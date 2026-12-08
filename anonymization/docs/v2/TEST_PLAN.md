@@ -88,7 +88,7 @@ Then **Setup → Apex Classes**, search `TEKCO_`.
 
 **Expected**: no `TEKCO_AnonymizationBatch`, `TEKCO_AnonymizationByIdBatch`,
 `TEKCO_ContentDocumentByIdBatch`, `TEKCO_FieldHistoryByIdBatch`, `TEKCO_AnonymizationBatchUtils`.
-Twenty production classes remain.
+Twenty-one production classes remain.
 
 ## A3 — The unit tests pass
 
@@ -96,7 +96,7 @@ Twenty production classes remain.
 sf apex run test --test-level RunLocalTests --result-format human --code-coverage --wait 20
 ```
 
-**Expected**: the 15 anonymization test classes pass. On Portugal they are not deployed at all —
+**Expected**: the 17 anonymization test classes pass. On Portugal they are not deployed at all —
 they are written against the TEKCO schema and would not compile there.
 
 ---
@@ -228,7 +228,7 @@ never be **higher** — no brand selected means no brand restriction, which is t
 
 ## D2b — Objects the brand filter cannot reach are named
 
-**Intent**: `buildBrandCondition()` returns nothing for an object carrying no way to honour the
+**Intent**: `TEKCO_AnonymizationScopeQueryBuilder.brandCondition()` returns nothing for an object carrying no way to honour the
 selection — no lookup to the brand object, no `TEKCO_Brand__c`, no `TEKCO_Country__c`. The run
 then reads the **whole table**. The count said so; nothing said why. On a tool that destroys PII
 irreversibly, an unfiltered scope has to be stated.
@@ -675,7 +675,7 @@ Run, re-query.
 
 **Steps**: if the org has one, include a record whose file is an asset file.
 
-**Expected**: the run finishes `Partial`. The audit log error column carries *"We can't delete
+**Expected**: the run finishes `Partial`. The **Error Message** field of the audit log record carries *"We can't delete
 this file because it's an asset file…"*. Every other file was still deleted. This is a platform
 restriction, not a permissions problem.
 

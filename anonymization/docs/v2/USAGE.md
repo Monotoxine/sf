@@ -1,7 +1,6 @@
-# Data Anonymization: Usage
+# Anonymization - Usage
 
-How to use the tool once it is deployed. Deployment is in [`DEPLOYMENT.md`](DEPLOYMENT.md), the
-rules themselves in [`CONFIGURATION.md`](CONFIGURATION.md).
+How to use the tool once it is deployed.
 
 ## 1. Checking the configuration
 
@@ -32,15 +31,26 @@ the wrong thing. Only the before/after sample shows those.
 Limits the run to the records of the selected brands. Move brands from **Available** to
 **Selected**, or click **Select All**. **No brand selected means every record is in scope.**
 
-Objects with no `TEKCO_Brand__c` but with `TEKCO_Country__c` are filtered by country. The
-countries come from the selected brands, through `TEKCO_CountryBrandSetting__mdt` in a standard
-org, or through the brand object in an org that sets `TEKCO_BrandObjectApiName__c`.
+For each object, the tool uses the first of these that applies:
 
-**(No brand)**, first in the list, selects the records with an empty brand. Alone, it selects only
-those records. With other brands, it adds them to the brands' records. Without it, a brand filter
-never reaches a record with no brand: in AmerUAT, 29,253 prescribers and 231,974 Cases have none.
+1. **The object has a brand field**: `TEKCO_Brand__c` in a standard org, or the lookup to the brand
+   object (`TEKCO_BrandLookupFieldOnRecord__c`) in an org like Portugal. It filters on it.
+2. **The object has the country field named in the org config** (`TEKCO_RecordCountryField__c`:
+   `TEKCO_Country__c` in a standard org, `ALH_Country__c` in Portugal): it filters on the countries
+   of the selected brands. The countries come from `TEKCO_CountryBrandSetting__mdt` in a standard
+   org, or from the brand object's country field (`TEKCO_BrandCountryField__c`) in an org like
+   Portugal. Preview Scope says so: "Filtered by country, not by brand: ...".
+3. **The object is EmailMessage** and its Case has a brand field: it filters on the Case's brand.
+4. **None of these**: no brand filter. The whole object is in scope, and Preview Scope says so:
+   "Brand filter not applicable on: ...".
 
-An object with no brand field at all is processed in full, whatever the selection.
+In Portugal, step 2 only concerns User (Account has the brand lookup, so step 1 applies). Both
+Portugal brands have the country `PT`, so User is filtered the same way whatever the brand: the
+users whose `ALH_Country__c` is `PT`.
+
+**(No brand)**, first in the list, selects the records with an empty brand.
+
+An object where none of the steps above applies is processed in full, whatever the selection.
 
 ### Objects
 
@@ -160,42 +170,53 @@ no value there and are sorted by their brand filter label instead.
 |---|---|
 | `Running` | At least one step is still running. |
 | `Success` | Everything processed, no errors. |
-| `Partial` | Finished, but some records failed. Read the error column. |
-| `Failed` | A run-level error stopped it, or its job failed or disappeared (set by the next launch). |
-| `Aborted` | Its job was aborted by hand. Set by the next launch; until then the log says `Running`. |
+| `Partial` | Finished, but some records failed. The errors are on the audit log record (see below). |
+| `Failed` | A run-level error stopped it, or its job failed or disappeared (set by Restore bypass or the next launch). |
+| `Aborted` | Its job was aborted by hand. Set by Restore bypass or the next launch; until then the log says `Running`. |
 | `Refused` | A scheduled launch was refused, for example because another run was in progress. |
 
 **Processed** only counts records where a value actually changed. Records already anonymized, not
 matching any rule, or with every target field empty are not counted. Deleted files and history
 rows have their own counters.
 
+**Where to read the errors.** Recent Runs does not show them, and the audit log object has no tab.
+Read **Error Message** (`TEKCO_ErrorMessage__c`) on the audit log record, for example in Developer
+Console > Query Editor:
+
+```sql
+SELECT Name, TEKCO_Status__c, TEKCO_ErrorMessage__c FROM TEKCO_AnonymizationAuditLog__c WHERE Name = 'AL-000123'
+```
+
+The record also opens at `/lightning/r/TEKCO_AnonymizationAuditLog__c/<Id>/view`; the Id is in the
+toast shown at launch.
+
 **Errors are capped.** Each message is cut to 200 characters, each step keeps 50 errors at most,
 and a run keeps 200. The counters stay exact; the list of failed records does not.
 
-### Aborting a run leaves the bypass on until the next launch
+### Aborting a run
 
-Read this before you abort a job from **Setup > Apex Jobs**.
+**What happens.** When you click Launch, the tool switches on every bypass checkbox of **your
+user** (triggers, flows, validation rules and outbound sync are off) and saves their previous
+values on the audit log. The last batch of the run switches them back. If you abort a job in
+**Setup > Apex Jobs**, that last step never runs:
 
-At launch, every bypass checkbox is set to `true` for the user who launched. The original values
-are saved on the audit log (`TEKCO_BypassSnapshot__c`) and put back when the run ends.
+- your bypass **stays on**: everything you do in the sandbox afterwards (edits, data loads, other
+  tools) runs with automation off;
+- the audit log **stays on `Running`**.
 
-That happens in the batch's `finish()` method. **Abort** skips `finish()`, so **the bypass stays
-on** and the log stays on `Running`.
+**How to restore it.** Use either:
 
-**The next launch fixes it.** Before raising its own bypass, each launch looks for `Running` logs
-whose job has ended, puts back the values each one saved (most recent first, so the oldest values
-win), and closes the log as `Aborted` or `Failed` with a message. Errors the run had already
-recorded are kept after the message. It works whoever launches next.
+- **Restore bypass**, in **Recent Runs** (both tabs). The button shows whenever a run of that tab
+  is `Running`, so it is there right after an abort. It closes every `Running` run whose job has
+  ended (as `Aborted`, or `Failed` if the job failed or no longer exists) and puts back the bypass
+  values each one saved. A run that is really in progress is left alone. A message says how many
+  runs were closed: if it says none, the run you see is still in progress.
+- **Launching any new run**. It does the same thing before it starts, whoever launches it.
 
-**Or fix it now**: while a run shows `Running`, **Recent Runs** shows a **Restore bypass**
-button in both tabs. It does the same thing without starting a run, leaves runs that are really
-in progress alone, and tells you how many logs it closed.
+Errors the aborted run had already recorded stay on its audit log, after the closing message. In
+AmerUAT, an abort on 03/12 left *AL Process Automation* with every flag on until this was done.
 
-**Until then, the flags stay on.** They belong to the user, not to the batch, so everything that
-user does in the sandbox (edits, data loads, other tools) runs with automation off. In AmerUAT,
-an abort on 03/12 left *AL Process Automation* with every flag on.
-
-A run launched before `TEKCO_BypassSnapshot__c` existed saved nothing. The next launch closes it
+A run launched before `TEKCO_BypassSnapshot__c` existed saved nothing. Restore bypass closes it
 and says the bypass state is unknown. Put the flags back by hand:
 
 1. **Setup > Custom Settings > TEKCO Bypass Settings > Manage**.
@@ -361,11 +382,6 @@ Cloud assets) and run again, or leave those files.
 One parent can have hundreds of files, and a chunk can reach more than the 10,000-row DML limit.
 The tool stops at the limit and reports what was left instead of failing. Launch again to finish.
 
-### Aborting a job leaves the bypass on until the next launch
-
-`finish()` never runs, so the bypass is only put back at the next launch, from the values saved
-on the aborted run's audit log. See section 6.
-
 ### `ADDRESS_STREET_RANDOM` on a street with no number
 
 A street with no digit is left as it is and counted as not modified. Any other street has its
@@ -377,11 +393,12 @@ first number replaced.
 |---|---|
 | By Criteria endpoints | `TEKCO_AnonymizationController` |
 | By ID endpoints | `TEKCO_AnonymizationByIdController` |
+| By ID scope: IDs, external IDs, children | `TEKCO_AnonymizationByIdScopeService` |
 | Starting a run | `TEKCO_AnonymizationLaunchService` |
 | Every refusal, and Check Configuration | `TEKCO_AnonymizationGuard` |
+| Ending a run, and closing aborted runs | `TEKCO_AnonymizationChainRunner` |
 | Every Custom Metadata query | `TEKCO_AnonymizationConfigSelector` |
 | What a run reads | `TEKCO_AnonymizationScopeQueryBuilder` |
-| What runs next | `TEKCO_AnonymizationChainRunner` |
 | Per-org settings | `TEKCO_AnonymizationOrgConfigService` |
 | Before/after sample | `TEKCO_AnonymizationPreviewService` |
 | Scheduled runs | `TEKCO_AnonymizationScheduler` |

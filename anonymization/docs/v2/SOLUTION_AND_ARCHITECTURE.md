@@ -35,28 +35,29 @@ carrying business logic, a selector owning data access. No class is named `Utils
 
 | Layer | Class | Responsibility |
 |---|---|---|
-| **Controller** | `TEKCO_AnonymizationController` | By Criteria endpoints. Validates the object list, then delegates. |
-| | `TEKCO_AnonymizationByIdController` | By ID endpoints. Parses IDs, resolves external IDs, walks parent-to-child links, bounds the result, then delegates. |
-| **Service** | `TEKCO_AnonymizationLaunchService` | Turns a resolved scope into a running chain. The single launch path. |
-| | `TEKCO_AnonymizationPreviewService` | Before/after sample on a bounded set of records, with no DML. |
+| **Controller** | `TEKCO_AnonymizationController` | By Criteria endpoints. Checks the permission, then delegates. |
+| | `TEKCO_AnonymizationByIdController` | By ID endpoints. Checks the permission, shapes the result for the page, then delegates. |
+| **Service** | `TEKCO_AnonymizationLaunchService` | Turns a scope into a running chain: the By Criteria and By ID entry points, and the single launch path behind them. |
+| | `TEKCO_AnonymizationByIdScopeService` | By ID scope: parses IDs, resolves external IDs, walks parent-to-child links, lists the brands of the pasted records. |
+| | `TEKCO_AnonymizationPreviewService` | The counts of Preview Scope, and the before/after sample on a bounded set of records, with no DML. |
 | | `TEKCO_AnonymizationExecuteService` | The transformation itself, and the DML that persists it. |
 | | `TEKCO_AnonymizationPatternService` | One algorithm per pattern type. |
 | | `TEKCO_AnonymizationBypassService` | Raises and restores the automation bypass. |
-| | `TEKCO_AnonymizationAuditService` | Writes the audit log. |
+| | `TEKCO_AnonymizationAuditService` | Creates, updates and reads the audit log, including the Refused log of a scheduled run. |
 | | `TEKCO_ContentDocumentDeleteService` | Deletes files: ServiceReport, then ContentDocument, then Attachment. |
 | | `TEKCO_FieldHistoryDeleteService` | Deletes field-history rows. |
 | **Selector** | `TEKCO_AnonymizationConfigSelector` | Every Custom Metadata query, with per-transaction caching. |
 | **Guard** | `TEKCO_AnonymizationGuard` | Everything the tool refuses, plus the configuration health check. |
 | **Orchestration** | `TEKCO_AnonymizationRunContext` | State shared by every batch of one run, and the plan of what is left to do. |
-| | `TEKCO_AnonymizationChainRunner` | Single owner of what runs next. |
-| | `TEKCO_AnonymizationScopeQueryBuilder` | Pure functions deciding what a run reads. |
+| | `TEKCO_AnonymizationChainRunner` | Single owner of what runs next, and of ending a run, including the runs abandoned by an abort. |
+| | `TEKCO_AnonymizationScopeQueryBuilder` | Every SOQL condition a run, a count or a sample reads: brand, record types, additional filters, child and external ID lookups. |
 | **Batch** | `TEKCO_AnonymizationFieldBatch` | Field-level anonymization of one object. |
 | | `TEKCO_ContentDocumentBatch` | File deletion for one config. |
 | | `TEKCO_FieldHistoryBatch` | History deletion for one object. |
-| **Config** | `TEKCO_AnonymizationOrgConfigService` | Per-org resolution: domain, brand model, bypass setting, external ID fields. |
+| **Config** | `TEKCO_AnonymizationOrgConfigService` | Per-org resolution and schema: domain, brand model and brand list, bypass setting, external ID fields, describe helpers (objects, fields, record types, lookup paths). |
 | **Entry** | `TEKCO_AnonymizationScheduler` | Schedulable wrapper for a post-refresh routine. |
 
-Twenty production classes, fifteen test classes.
+Twenty-one production classes, seventeen test classes and a shared test factory.
 
 ### 2.2 One chain, not two
 
@@ -344,7 +345,7 @@ existed have it blank, and the queries fall back to the old test for those.
   do different things — `Address.Street` has the same field and pattern behind both, so nothing
   is wrong there. `validateFilterDiscrimination()` reports the case if it ever arises.
 - **Asset Files cannot be deleted** by the ContentDocument phase.
-- **Aborting a job by hand leaves the bypass raised until the next launch.** `finish()` never
-  runs. Each run stores the launcher's bypass values on its audit log; the next launch restores
+- **Aborting a job by hand leaves the bypass raised until it is restored.** `finish()` never
+  runs. Each run stores the launcher's bypass values on its audit log; Restore bypass, or the next launch, restores
   them and closes the aborted run as `Aborted` — see
   [`USAGE.md`](USAGE.md), section 6.

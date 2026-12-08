@@ -39,7 +39,7 @@ in place. The following are additional.
 
 ### The org must be a sandbox
 
-`TEKCO_AnonymizationOrgConfigService.assertIsSandbox()` blocks every entry point, and every batch
+`TEKCO_AnonymizationGuard.assertIsSandbox()` blocks every entry point, and every batch
 re-checks it at `start()`. Deploying to production is harmless; nothing can be launched there.
 
 ### An org config record must exist and match this org's domain
@@ -142,7 +142,7 @@ sf project deploy start \
 | `TEKCO_FieldHistoryByIdBatch` | `TEKCO_FieldHistoryBatch` |
 | `TEKCO_AnonymizationBatchUtils` | `TEKCO_AnonymizationGuard` + `TEKCO_AnonymizationConfigSelector` |
 
-`package-architecture-v2-Portugal.xml` is the current Portugal package: the 20 production classes,
+`package-architecture-v2-Portugal.xml` is the current Portugal package: the 21 production classes,
 the LWC, the five objects with their fields, the app, the `TEKCO_AnonymizationAdmin_PT` permission
 set, the `TEKCO_AnonymizeData` custom permission,
 the 16 shared patterns, the `ALH_Portugal` org config and the 21 `ALH_*` field configs. It
@@ -273,6 +273,7 @@ configured", check this value first.
 | `TEKCO_BrandCountryField__c` | If brand object set | Field holding the country | `Country__c` |
 | `TEKCO_BrandLookupFieldOnRecord__c` | If brand object set | Relationship field on anonymized records pointing at the brand | `ALH_Brand__r` |
 | `TEKCO_ExternalIdFields__c` | Optional | Comma-separated external ID fields for this org | `ALH_ExternalSystemID__c` |
+| `TEKCO_RecordCountryField__c` | Optional | Country field on anonymized records. A record with no brand field is filtered on it, by the countries of the selected brands. Blank = no country filter. Orgs with no config record use `TEKCO_Country__c` | `ALH_Country__c` |
 
 `TEKCO_BrandLookupFieldOnRecord__c` is the **relationship** name (`__r`), because it is used for
 cross-object traversal in SOQL. The code derives the `__c` form where it needs the field.
@@ -416,6 +417,7 @@ Record `ALH_Portugal`, in
 | `TEKCO_BrandCountryField__c` | `Country__c` |
 | `TEKCO_BrandLookupFieldOnRecord__c` | `ALH_Brand__r` |
 | `TEKCO_ExternalIdFields__c` | `ALH_ExternalSystemID__c` |
+| `TEKCO_RecordCountryField__c` | `ALH_Country__c` |
 
 `TEKCO_BypassObjectApiName__c` is deliberately blank: this org has no bypass custom setting, so
 `TEKCO_AnonymizationBypassService` is inert end to end. One consequence worth knowing — **aborting

@@ -1,4 +1,4 @@
-# Data Anonymization: Configuration
+# Anonymization - Configuration
 
 What the tool anonymizes, and how, is set entirely in Custom Metadata
 (**Setup > Custom Metadata Types**). **You can add or change a rule without deploying code.**
@@ -41,7 +41,6 @@ it was.
 | `EMAIL_MESSAGE_LOREM` | EmailMessage: a draft gets Lorem Ipsum in the configured field (`TextBody`); any other email is deleted. |
 | `EMAIL_MESSAGE_DELETE` | EmailMessage: the email is deleted, draft or sent. `Case_EmailMessage` uses it, because a draft whose From address no longer matches a user or an org-wide address cannot be updated, and in a refreshed sandbox every user e-mail ends in `.invalid`. |
 | `DELETE_CONTENT_DOCUMENT` | Deletes the record's files. Done in the file step; no field changes. |
-| `KEEP` | Does nothing, on purpose. Needs no pattern record. |
 
 Any other name uses the regex fields `TEKCO_RegexFind__c` and `TEKCO_RegexReplace__c`. That is how
 `ZERO_MASK` works, and how you add a new transformation. **A name that is not in this list and has
@@ -58,7 +57,7 @@ Deactivating a pattern record stops every rule that uses it.
 | `TEKCO_IsActive__c` | Must be ticked for the pattern to be used. |
 | `TEKCO_BaseEmail__c` | Base address for `EMAIL_PLUS_*`, for example `sf_sap@airliquide.com.invalid`. |
 | `TEKCO_ExternalIdField__c` | Field used as the external identifier. |
-| `TEKCO_SsnLength__c` | `SSN_UNIQUE`: when set, every value takes this length instead of the original one. `SSN_SEQUENTIAL`: length used when the original is empty. |
+| `TEKCO_SsnLength__c` | `SSN_UNIQUE` only: when set, every value takes this length instead of the original one. |
 | `TEKCO_RegexFind__c` | What to match. Empty means the whole value. |
 | `TEKCO_RegexReplace__c` | Replacement. Supports `$1`, `$2`. |
 

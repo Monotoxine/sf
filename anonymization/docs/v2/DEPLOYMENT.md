@@ -1,14 +1,8 @@
-# Data Anonymization: Deployment
+# Anonymization - Deployment
 
 How to deploy the tool to a standard TEKCO org. For an org that does not follow the TEKCO schema
 conventions (Portugal, for example), follow [`DEPLOYMENT_NON_STANDARD_ORG.md`](DEPLOYMENT_NON_STANDARD_ORG.md)
 instead.
-
-Related pages:
-
-- [`USAGE.md`](USAGE.md): how to use the tool once it is deployed.
-- [`CONFIGURATION.md`](CONFIGURATION.md): patterns, field rules, and how to add or change a rule.
-- [`SOLUTION_AND_ARCHITECTURE.md`](SOLUTION_AND_ARCHITECTURE.md): how the tool is built.
 
 ## At a glance
 
@@ -24,7 +18,7 @@ Related pages:
 
 ### The org must be a sandbox
 
-Every entry point calls `TEKCO_AnonymizationOrgConfigService.assertIsSandbox()`, and every batch
+Every entry point calls `TEKCO_AnonymizationGuard.assertIsSandbox()`, and every batch
 checks it again in `start()`. You can deploy to production, but nothing can be launched there.
 
 ### Enable Delete Field History
