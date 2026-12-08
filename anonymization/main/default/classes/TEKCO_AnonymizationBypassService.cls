@@ -14,6 +14,15 @@ public inherited sharing class TEKCO_AnonymizationBypassService {
         public Map<String, Boolean> preExistingFieldValues;
     }
 
+    public static String serialize(BypassSnapshot snapshot) {
+        return JSON.serialize(snapshot);
+    }
+
+    public static BypassSnapshot deserialize(String serialized) {
+        if (String.isBlank(serialized)) return null;
+        return (BypassSnapshot) JSON.deserialize(serialized, BypassSnapshot.class);
+    }
+
     private static List<String> bypassFieldNames;
 
     private static Boolean bypassAvailable() {

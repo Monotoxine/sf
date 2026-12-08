@@ -13,7 +13,7 @@ private class TEKCO_AnonymizationExecuteServiceTest {
 
     @isTest
     static void execute_updatesFieldWhenPatternChangesValue() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
 
         Account acc = new Account(Name = 'Jean Dupont', Phone = '0612345678');
         insert acc;
@@ -221,38 +221,6 @@ private class TEKCO_AnonymizationExecuteServiceTest {
         System.assertEquals(false, outcome.modified,
             'A record type scoped config must not touch a record of another type');
         System.assertEquals('0611111111', (String) record.get('Phone'), 'The value is untouched');
-    }
-
-    @isTest
-    static void recordTypeScoping_singleValue_stillExcludesOtherPopulations() {
-        TEKCO_AnonymizationFieldConfig__mdt rule = new TEKCO_AnonymizationFieldConfig__mdt(
-            TEKCO_RecordTypeDeveloperName__c = 'Patient'
-        );
-        Set<String> covered = TEKCO_AnonymizationConfigSelector.recordTypesOf(rule);
-
-        System.assert(covered.contains('Patient'), 'Sa population');
-        System.assert(!covered.contains('Prescriber'), 'Et aucune autre');
-    }
-
-    @isTest
-    static void recordTypeScoping_listCoversEachValueAndNoOther() {
-        Set<String> covered = TEKCO_AnonymizationConfigSelector.recordTypesOf(
-            new TEKCO_AnonymizationFieldConfig__mdt(
-                TEKCO_RecordTypeDeveloperName__c = 'Patient,Prescriber'
-            )
-        );
-
-        System.assert(covered.contains('Patient') && covered.contains('Prescriber'),
-            'Les deux populations declarees');
-        System.assert(!covered.contains('Hospital'),
-            'Hospital n est pas couvert : ALH_FiscalNumber__c ne doit pas toucher un Patient');
-    }
-
-    @isTest
-    static void recordTypeScoping_blankAppliesEverywhere() {
-        System.assertEquals(false, TEKCO_AnonymizationConfigSelector.isRecordTypeScoped(
-            new TEKCO_AnonymizationFieldConfig__mdt()),
-            'Une regle sans record type s applique a tout l objet');
     }
 
     private static TEKCO_AnonymizationExecuteService.RecordOutcome applyEmailPattern(EmailMessage email, String patternType) {

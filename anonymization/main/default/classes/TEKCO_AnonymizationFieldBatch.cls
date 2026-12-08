@@ -22,7 +22,7 @@ public without sharing class TEKCO_AnonymizationFieldBatch implements Database.B
     }
 
     public Database.QueryLocator start(Database.BatchableContext bc) {
-        if (!TEKCO_AnonymizationGuard.assertSandboxOrClose(ctx.auditLogId, ctx.bypassSnapshot)) {
+        if (!TEKCO_AnonymizationChainRunner.assertSandboxOrClose(ctx.auditLogId, ctx.bypassSnapshot)) {
             aborted = true;
             return Database.getQueryLocator(TEKCO_AnonymizationScopeQueryBuilder.EMPTY_LOCATOR_QUERY);
         }
@@ -37,14 +37,14 @@ public without sharing class TEKCO_AnonymizationFieldBatch implements Database.B
                     objectApiName, startConfigs, TEKCO_AnonymizationConfigSelector.buildPatternMap()
                 );
             TEKCO_AnonymizationRunContext.appendCapped(errors, selection.errors);
-            validFieldConfigDevNames = selection.validConfigDevNames;
+            validFieldConfigDevNames = TEKCO_AnonymizationConfigSelector.toDevNames(selection.validConfigs);
 
             if (selection.validConfigs.isEmpty()) {
                 return Database.getQueryLocator(TEKCO_AnonymizationScopeQueryBuilder.EMPTY_LOCATOR_QUERY);
             }
 
             if (selection.needsRecordTypeId) {
-                recordTypeDevNameById = TEKCO_AnonymizationConfigSelector.recordTypeDevNamesById(objectApiName);
+                recordTypeDevNameById = TEKCO_AnonymizationOrgConfigService.recordTypeDevNamesById(objectApiName);
             }
 
             List<String> selectedBrands = ctx.selectedBrands;
@@ -65,7 +65,7 @@ public without sharing class TEKCO_AnonymizationFieldBatch implements Database.B
 
             return Database.getQueryLocator(soqlQuery);
         } catch (Exception e) {
-            errors.add('Failed to build query for ' + objectApiName + ': ' + e.getMessage());
+            errors.add(TEKCO_AnonymizationRunContext.QUERY_FAILED + objectApiName + ': ' + e.getMessage());
             return Database.getQueryLocator(TEKCO_AnonymizationScopeQueryBuilder.EMPTY_LOCATOR_QUERY);
         }
     }
@@ -86,10 +86,7 @@ public without sharing class TEKCO_AnonymizationFieldBatch implements Database.B
     public void finish(Database.BatchableContext bc) {
         if (aborted) return;
 
-        ctx.addErrors(errors);
         ctx.addProcessed(recordsProcessed);
-        ctx.addFailed(recordsFailed);
-        TEKCO_AnonymizationChainRunner.recordChunkFailures(bc.getJobId(), objectApiName, ctx);
-        TEKCO_AnonymizationChainRunner.startNext(ctx);
+        TEKCO_AnonymizationChainRunner.endStep(bc.getJobId(), objectApiName, ctx, errors, recordsFailed);
     }
 }

@@ -57,6 +57,8 @@
         <members>TEKCO_AnonymizationAuditService</members>
         <members>TEKCO_AnonymizationAuditServiceTest</members>
         <members>TEKCO_AnonymizationByIdController</members>
+        <members>TEKCO_AnonymizationByIdScopeService</members>
+        <members>TEKCO_AnonymizationByIdScopeServiceTest</members>
         <members>TEKCO_AnonymizationBypassService</members>
         <members>TEKCO_AnonymizationBypassServiceTest</members>
         <members>TEKCO_AnonymizationChainRunner</members>
@@ -84,6 +86,7 @@
         <members>TEKCO_AnonymizationSchedulerTest</members>
         <members>TEKCO_AnonymizationScopeQueryBuilder</members>
         <members>TEKCO_AnonymizationScopeQueryBuilderTest</members>
+        <members>TEKCO_AnonymizationTestFactory</members>
         <members>TEKCO_ContentDocumentBatch</members>
         <members>TEKCO_ContentDocumentDeleteService</members>
         <members>TEKCO_ContentDocumentDeleteServiceTest</members>
@@ -136,6 +139,7 @@
         <members>TEKCO_AnonymizationOrgConfig__mdt.TEKCO_ExternalIdFields__c</members>
         <members>TEKCO_AnonymizationOrgConfig__mdt.TEKCO_FunctionalIdField__c</members>
         <members>TEKCO_AnonymizationOrgConfig__mdt.TEKCO_OrgDomain__c</members>
+        <members>TEKCO_AnonymizationOrgConfig__mdt.TEKCO_RecordCountryField__c</members>
         <members>TEKCO_AnonymizationPattern__mdt.TEKCO_BaseEmail__c</members>
         <members>TEKCO_AnonymizationPattern__mdt.TEKCO_Description__c</members>
         <members>TEKCO_AnonymizationPattern__mdt.TEKCO_ExternalIdField__c</members>

@@ -19,13 +19,13 @@ public without sharing class TEKCO_FieldHistoryBatch implements Database.Batchab
     }
 
     public Database.QueryLocator start(Database.BatchableContext bc) {
-        if (!TEKCO_AnonymizationGuard.assertSandboxOrClose(ctx.auditLogId, ctx.bypassSnapshot)) {
+        if (!TEKCO_AnonymizationChainRunner.assertSandboxOrClose(ctx.auditLogId, ctx.bypassSnapshot)) {
             aborted = true;
             return Database.getQueryLocator(TEKCO_AnonymizationScopeQueryBuilder.EMPTY_LOCATOR_QUERY);
         }
 
         if (!TEKCO_AnonymizationOrgConfigService.hasObject(objectApiName)) {
-            errors.add('Object not found in org, skipped: ' + objectApiName);
+            errors.add(TEKCO_AnonymizationRunContext.OBJECT_NOT_FOUND + objectApiName);
             return Database.getQueryLocator(TEKCO_AnonymizationScopeQueryBuilder.EMPTY_LOCATOR_QUERY);
         }
 
@@ -62,7 +62,7 @@ public without sharing class TEKCO_FieldHistoryBatch implements Database.Batchab
 
             return Database.getQueryLocator(soqlQuery);
         } catch (Exception e) {
-            errors.add('Failed to build query for ' + objectApiName + ': ' + e.getMessage());
+            errors.add(TEKCO_AnonymizationRunContext.QUERY_FAILED + objectApiName + ': ' + e.getMessage());
             return Database.getQueryLocator(TEKCO_AnonymizationScopeQueryBuilder.EMPTY_LOCATOR_QUERY);
         }
     }
@@ -90,7 +90,7 @@ public without sharing class TEKCO_FieldHistoryBatch implements Database.Batchab
             TEKCO_AnonymizationScopeQueryBuilder.historyParentIdFieldFor(objectApiName),
             historyConfigs()
         );
-        TEKCO_FieldHistoryDeleteService.DeleteOutcome outcome =
+        TEKCO_AnonymizationRunContext.DeleteOutcome outcome =
             TEKCO_FieldHistoryDeleteService.deleteHistoryRecords(covered);
 
         recordsDeleted += outcome.recordsDeleted;
@@ -101,12 +101,9 @@ public without sharing class TEKCO_FieldHistoryBatch implements Database.Batchab
     public void finish(Database.BatchableContext bc) {
         if (aborted) return;
 
-        ctx.addErrors(errors);
         ctx.addHistoryDeleted(recordsDeleted);
-        ctx.addFailed(recordsFailed);
-        TEKCO_AnonymizationChainRunner.recordChunkFailures(
-            bc.getJobId(), 'Field history (' + objectApiName + ')', ctx
+        TEKCO_AnonymizationChainRunner.endStep(
+            bc.getJobId(), 'Field history (' + objectApiName + ')', ctx, errors, recordsFailed
         );
-        TEKCO_AnonymizationChainRunner.startNext(ctx);
     }
 }

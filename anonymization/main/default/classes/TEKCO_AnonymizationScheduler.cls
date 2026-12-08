@@ -21,7 +21,7 @@ public with sharing class TEKCO_AnonymizationScheduler implements Schedulable {
 
     public void execute(SchedulableContext context) {
         try {
-            lockAgainstSameTimeSchedules();
+            TEKCO_AnonymizationBypassService.lockOrgWideRow();
         } catch (Exception e) {
             recordRefusal('another scheduled run held the lock (' + e.getMessage() + ')');
             return;
@@ -29,38 +29,20 @@ public with sharing class TEKCO_AnonymizationScheduler implements Schedulable {
 
         Savepoint beforeLaunch = Database.setSavepoint();
         try {
-            TEKCO_AnonymizationController.startAnonymization(
-                brands,
-                objects,
-                null,   // excludedFields
-                recordTypes,
-                null    // history handled as configured
-            );
+            TEKCO_AnonymizationGuard.assertCanAnonymize();
+            TEKCO_AnonymizationLaunchService.launchByCriteria(brands, objects, null, recordTypes, null);
         } catch (Exception e) {
             Database.rollback(beforeLaunch);
             recordRefusal(e.getMessage());
         }
     }
 
-    /** Locks the org-wide bypass settings row until this transaction commits. */
-    private static void lockAgainstSameTimeSchedules() {
-        TEKCO_AnonymizationBypassService.lockOrgWideRow();
-    }
-
     private void recordRefusal(String reason) {
         try {
-            Datetime now = Datetime.now();
-            insert new TEKCO_AnonymizationAuditLog__c(
-                TEKCO_TriggeredBy__c   = UserInfo.getUserId(),
-                TEKCO_BrandFilter__c   = TEKCO_AnonymizationLaunchService.labelFor(brands),
-                TEKCO_ObjectApiName__c = TEKCO_AnonymizationLaunchService.labelFor(objects),
-                TEKCO_RunMode__c       = TEKCO_AnonymizationAuditService.RUN_MODE_BY_CRITERIA,
-                TEKCO_Status__c        = TEKCO_AnonymizationAuditService.STATUS_REFUSED,
-                TEKCO_StartTime__c     = now,
-                TEKCO_EndTime__c       = now,
-                TEKCO_ErrorMessage__c  = TEKCO_AnonymizationRunContext.cap(
-                    'Scheduled run not started: ' + reason
-                )
+            TEKCO_AnonymizationAuditService.recordRefused(
+                TEKCO_AnonymizationLaunchService.labelFor(brands),
+                TEKCO_AnonymizationLaunchService.labelFor(objects),
+                'Scheduled run not started: ' + reason
             );
         } catch (Exception e) {
             System.debug(

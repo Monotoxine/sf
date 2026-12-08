@@ -5,37 +5,15 @@
 @isTest
 private class TEKCO_AnonymizationFieldBatchTest {
 
-    private static TEKCO_AnonymizationAuditLog__c newLog() {
-        TEKCO_AnonymizationAuditLog__c log = new TEKCO_AnonymizationAuditLog__c(
-            TEKCO_TriggeredBy__c = UserInfo.getUserId(),
-            TEKCO_BrandFilter__c = 'TEST',
-            TEKCO_Status__c      = 'Running',
-            TEKCO_StartTime__c   = Datetime.now()
-        );
-        insert log;
-        return log;
-    }
-
-    private static TEKCO_AnonymizationRunContext contextFor(
-        Id auditLogId, Integer accProcessed, Integer accFailed
-    ) {
-        TEKCO_AnonymizationRunContext ctx = new TEKCO_AnonymizationRunContext();
-        ctx.auditLogId = auditLogId;
-        ctx.byId       = false;
-        ctx.addProcessed(accProcessed);
-        ctx.addFailed(accFailed);
-        return ctx;
-    }
-
     @isTest
     static void batch_completesAndFinalizesAuditLog() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
         insert new Account(Name = 'Batch Target', Phone = '0612345678');
-        TEKCO_AnonymizationAuditLog__c log = newLog();
+        TEKCO_AnonymizationAuditLog__c log = TEKCO_AnonymizationTestFactory.newLog();
 
         Test.startTest();
         Database.executeBatch(
-            new TEKCO_AnonymizationFieldBatch('Account', contextFor(log.Id, 0, 0)), 200
+            new TEKCO_AnonymizationFieldBatch('Account', TEKCO_AnonymizationTestFactory.contextFor(log.Id, 0, 0)), 200
         );
         Test.stopTest();
 
@@ -52,13 +30,13 @@ private class TEKCO_AnonymizationFieldBatchTest {
 
     @isTest
     static void batch_carriesAccumulatedCountersIntoAuditLog() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
         insert new Account(Name = 'Counter Target', Phone = '0611111111');
-        TEKCO_AnonymizationAuditLog__c log = newLog();
+        TEKCO_AnonymizationAuditLog__c log = TEKCO_AnonymizationTestFactory.newLog();
 
         Test.startTest();
         Database.executeBatch(
-            new TEKCO_AnonymizationFieldBatch('Account', contextFor(log.Id, 100, 7)), 200
+            new TEKCO_AnonymizationFieldBatch('Account', TEKCO_AnonymizationTestFactory.contextFor(log.Id, 100, 7)), 200
         );
         Test.stopTest();
 
@@ -79,12 +57,12 @@ private class TEKCO_AnonymizationFieldBatchTest {
 
     @isTest
     static void batch_unknownObject_completesWithoutThrowing() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
-        TEKCO_AnonymizationAuditLog__c log = newLog();
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
+        TEKCO_AnonymizationAuditLog__c log = TEKCO_AnonymizationTestFactory.newLog();
 
         Test.startTest();
         Database.executeBatch(
-            new TEKCO_AnonymizationFieldBatch('No_Such_Object_ZZZ__c', contextFor(log.Id, 0, 0)), 200
+            new TEKCO_AnonymizationFieldBatch('No_Such_Object_ZZZ__c', TEKCO_AnonymizationTestFactory.contextFor(log.Id, 0, 0)), 200
         );
         Test.stopTest();
 
@@ -97,11 +75,11 @@ private class TEKCO_AnonymizationFieldBatchTest {
 
     @isTest
     static void batch_unknownConfigDevNames_completeWithoutThrowing() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
         insert new Account(Name = 'No Config');
-        TEKCO_AnonymizationAuditLog__c log = newLog();
+        TEKCO_AnonymizationAuditLog__c log = TEKCO_AnonymizationTestFactory.newLog();
 
-        TEKCO_AnonymizationRunContext ctx = contextFor(log.Id, 0, 0);
+        TEKCO_AnonymizationRunContext ctx = TEKCO_AnonymizationTestFactory.contextFor(log.Id, 0, 0);
         ctx.configDevNamesByObject.put('Account', new List<String>{ 'No_Such_Config_ZZZ' });
 
         Test.startTest();
@@ -117,12 +95,12 @@ private class TEKCO_AnonymizationFieldBatchTest {
 
     @isTest
     static void batch_byIdScope_completesAndFinalizesAuditLog() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
         Account acc = new Account(Name = 'By Id Target', Phone = '0612345678');
         insert acc;
-        TEKCO_AnonymizationAuditLog__c log = newLog();
+        TEKCO_AnonymizationAuditLog__c log = TEKCO_AnonymizationTestFactory.newLog();
 
-        TEKCO_AnonymizationRunContext ctx = contextFor(log.Id, 0, 0);
+        TEKCO_AnonymizationRunContext ctx = TEKCO_AnonymizationTestFactory.contextFor(log.Id, 0, 0);
         ctx.byId = true;
         ctx.recordIdsByObject.put('Account', new List<Id>{ acc.Id });
 
@@ -141,12 +119,12 @@ private class TEKCO_AnonymizationFieldBatchTest {
 
     @isTest
     static void batch_onProduction_closesLogAsFailed() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = false;
-        TEKCO_AnonymizationAuditLog__c log = newLog();
+        TEKCO_AnonymizationGuard.isSandboxCached = false;
+        TEKCO_AnonymizationAuditLog__c log = TEKCO_AnonymizationTestFactory.newLog();
 
         Test.startTest();
         Database.executeBatch(
-            new TEKCO_AnonymizationFieldBatch('Account', contextFor(log.Id, 0, 0)), 200
+            new TEKCO_AnonymizationFieldBatch('Account', TEKCO_AnonymizationTestFactory.contextFor(log.Id, 0, 0)), 200
         );
         Test.stopTest();
 

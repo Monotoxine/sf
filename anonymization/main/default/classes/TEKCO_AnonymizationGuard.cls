@@ -24,62 +24,67 @@ public inherited sharing class TEKCO_AnonymizationGuard {
         }
     }
 
+    public static final Integer MAX_BY_ID_RECORDS = 50000;
+
+    @TestVisible public static Boolean isSandboxCached = null;
+
+    public static void assertIsSandbox() {
+        if (isSandboxCached == null) {
+            isSandboxCached = [SELECT IsSandbox FROM Organization LIMIT 1].IsSandbox;
+        }
+        if (!isSandboxCached) {
+            throw rejection(
+                'ABORT: Data anonymization is not allowed on Production orgs. ' +
+                'This operation has been blocked. No data was modified.'
+            );
+        }
+    }
+
     public static void assertNoRunInProgress() {
-        List<TEKCO_AnonymizationAuditLog__c> running = runningLogs();
+        List<TEKCO_AnonymizationAuditLog__c> running = TEKCO_AnonymizationAuditService.runningLogs();
         Map<Id, AsyncApexJob> jobsById = loadJobs(running);
         for (TEKCO_AnonymizationAuditLog__c log : running) {
             if (isLive(log, jobsById)) throw refusal(log);
         }
     }
 
-    public static Integer recoverAbandonedRuns() {
-        List<TEKCO_AnonymizationAuditLog__c> running = runningLogs();
-        Map<Id, AsyncApexJob> jobsById = loadJobs(running);
-        Integer recovered = 0;
-        for (TEKCO_AnonymizationAuditLog__c log : running) {
-            if (isLive(log, jobsById)) continue;
-
-            AsyncApexJob job = jobsById.get(asJobId(log.TEKCO_JobId__c));
-            String ending = 'Closed after its job '
-                + (job != null ? 'ended as ' + job.Status : 'never started or no longer exists')
-                + ' without reaching finish(). ';
-            if (String.isNotBlank(log.TEKCO_BypassSnapshot__c)) {
-                try {
-                    TEKCO_AnonymizationBypassService.restore(
-                        (TEKCO_AnonymizationBypassService.BypassSnapshot) JSON.deserialize(
-                            log.TEKCO_BypassSnapshot__c, TEKCO_AnonymizationBypassService.BypassSnapshot.class
-                        )
-                    );
-                    ending += 'The automation bypass of the user who launched it was restored.';
-                } catch (Exception e) {
-                    ending += 'Its bypass could not be restored (' + e.getMessage()
-                        + '): check the bypass settings of the user who launched it.';
-                }
-            } else {
-                ending += 'Its bypass state was not recorded: check the bypass settings of the user who launched it.';
-            }
-            TEKCO_AnonymizationAuditService.closeAbandoned(
-                log.Id,
-                job != null && job.Status == 'Aborted'
-                    ? TEKCO_AnonymizationAuditService.STATUS_ABORTED
-                    : TEKCO_AnonymizationAuditService.STATUS_FAILED,
-                ending,
-                log.TEKCO_ErrorMessage__c
-            );
-            recovered++;
-        }
-        return recovered;
+    public class AbandonedRun {
+        public TEKCO_AnonymizationAuditLog__c log;
+        public AsyncApexJob job;
     }
 
-    private static List<TEKCO_AnonymizationAuditLog__c> runningLogs() {
-        return [
-            SELECT Id, Name, TEKCO_JobId__c, TEKCO_StartTime__c, TEKCO_TriggeredBy__r.Name,
-                   TEKCO_BypassSnapshot__c, TEKCO_ErrorMessage__c
-            FROM TEKCO_AnonymizationAuditLog__c
-            WHERE TEKCO_Status__c = :TEKCO_AnonymizationAuditService.STATUS_RUNNING
-            ORDER BY TEKCO_StartTime__c DESC
-            LIMIT 50
-        ];
+    public static List<AbandonedRun> abandonedRuns() {
+        List<TEKCO_AnonymizationAuditLog__c> running = TEKCO_AnonymizationAuditService.runningLogs();
+        Map<Id, AsyncApexJob> jobsById = loadJobs(running);
+        List<AbandonedRun> abandoned = new List<AbandonedRun>();
+        for (TEKCO_AnonymizationAuditLog__c log : running) {
+            if (isLive(log, jobsById)) continue;
+            AbandonedRun run = new AbandonedRun();
+            run.log = log;
+            run.job = jobsById.get(asJobId(log.TEKCO_JobId__c));
+            abandoned.add(run);
+        }
+        return abandoned;
+    }
+
+    public static void assertQueryBudget(Integer queriesNeeded) {
+        Integer queriesRemaining = Limits.getLimitQueries() - Limits.getQueries();
+        if (queriesNeeded > queriesRemaining) {
+            throw rejection(
+                'Preview requires ' + queriesNeeded + ' queries but only '
+                + queriesRemaining + ' remain in this transaction. Select fewer objects.'
+            );
+        }
+    }
+
+    public static void assertByIdSize(Integer resolvedCount) {
+        if (resolvedCount > MAX_BY_ID_RECORDS) {
+            throw rejection(
+                resolvedCount + ' records resolved (parents and children), maximum '
+                + MAX_BY_ID_RECORDS + '. Narrow the ID list, or use the By Criteria tab for a '
+                + 'scope of this size.'
+            );
+        }
     }
 
     private static Boolean isLive(TEKCO_AnonymizationAuditLog__c log, Map<Id, AsyncApexJob> jobsById) {
@@ -142,6 +147,15 @@ public inherited sharing class TEKCO_AnonymizationGuard {
         return canonical;
     }
 
+    public static List<String> requireConfiguredObjects(List<String> objectApiNames) {
+        if (objectApiNames == null || objectApiNames.isEmpty()) {
+            return TEKCO_AnonymizationConfigSelector.configuredObjects();
+        }
+        List<String> validated = new List<String>();
+        for (String objectApiName : objectApiNames) validated.add(requireConfiguredObject(objectApiName));
+        return validated;
+    }
+
     public static String requireFieldOnObject(String objectApiName, String fieldApiName) {
         if (String.isBlank(fieldApiName)) {
             throw rejection('Field API name is required.');
@@ -174,7 +188,7 @@ public inherited sharing class TEKCO_AnonymizationGuard {
             String patternType = fc.TEKCO_PatternType__c;
             if (String.isBlank(patternType) || handledElsewhere.contains(patternType)) continue;
             TEKCO_AnonymizationPattern__mdt activePattern = active.get(patternType);
-            if (patternType.startsWith('EMAIL_PLUS_')
+            if (TEKCO_AnonymizationPatternService.isEmailPlusPattern(patternType)
                     && activePattern != null
                     && String.isBlank(activePattern.TEKCO_BaseEmail__c)
                     && reported.add(patternType + '#baseEmail')) {
@@ -220,7 +234,7 @@ public inherited sharing class TEKCO_AnonymizationGuard {
             String objectApiName = sharing[0].TEKCO_ObjectApiName__c;
             String filter        = sharing[0].TEKCO_AdditionalFilter__c;
             try {
-                Database.query('SELECT Id FROM ' + objectApiName + ' WHERE ' + filter + ' LIMIT 1');
+                Database.query(TEKCO_AnonymizationScopeQueryBuilder.buildProbeQuery(objectApiName, filter, 1));
             } catch (Exception e) {
                 warnings.add(TEKCO_AnonymizationRunContext.cap(
                     'Config warning: the additional filter of ' + describe(sharing)
@@ -275,7 +289,7 @@ public inherited sharing class TEKCO_AnonymizationGuard {
                 problem = 'its parent object ' + parent + ' does not exist';
             } else {
                 try {
-                    Database.query('SELECT Id FROM ' + objectApiName + ' WHERE ' + lookup + ' = null LIMIT 0');
+                    Database.query(TEKCO_AnonymizationScopeQueryBuilder.buildProbeQuery(objectApiName, lookup + ' = null', 0));
                     if (!TEKCO_AnonymizationOrgConfigService.leadsTo(objectApiName, lookup, parent)) {
                         problem = objectApiName + '.' + lookup + ' does not point to ' + parent;
                     }
@@ -310,14 +324,8 @@ public inherited sharing class TEKCO_AnonymizationGuard {
     public static List<String> validateConfiguration() {
         List<String> findings = new List<String>();
 
-        List<TEKCO_AnonymizationFieldConfig__mdt> configs = [
-            SELECT DeveloperName, MasterLabel, TEKCO_ObjectApiName__c, TEKCO_FieldApiName__c,
-                   TEKCO_PatternType__c, TEKCO_RecordTypeDeveloperName__c,
-                   TEKCO_AdditionalFilter__c, TEKCO_ParentObjectApiName__c,
-                   TEKCO_ParentLookupFieldApiName__c
-            FROM TEKCO_AnonymizationFieldConfig__mdt
-            WHERE TEKCO_IsActive__c = true
-        ];
+        List<TEKCO_AnonymizationFieldConfig__mdt> configs =
+            TEKCO_AnonymizationConfigSelector.activeConfigs(null);
 
         List<TEKCO_AnonymizationFieldConfig__mdt> filterConfigs =
             new List<TEKCO_AnonymizationFieldConfig__mdt>();
@@ -408,21 +416,5 @@ public inherited sharing class TEKCO_AnonymizationGuard {
             }
         }
         return findings;
-    }
-
-    public static Boolean assertSandboxOrClose(
-        Id auditLogId,
-        TEKCO_AnonymizationBypassService.BypassSnapshot bypassSnapshot
-    ) {
-        try {
-            TEKCO_AnonymizationOrgConfigService.assertIsSandbox();
-            return true;
-        } catch (Exception e) {
-            TEKCO_AnonymizationBypassService.restoreQuietly(bypassSnapshot);
-            TEKCO_AnonymizationAuditService.closeFailed(
-                auditLogId, null, null, null, null, new List<String>(), e.getMessage()
-            );
-            return false;
-        }
     }
 }

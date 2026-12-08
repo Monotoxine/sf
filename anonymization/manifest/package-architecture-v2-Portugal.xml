@@ -37,7 +37,7 @@
 
      WHAT DIFFERS FROM THE STANDARD MANIFEST:
 
-       - PRODUCTION CLASSES ONLY, 20 of them. The 15 test classes are not deployed here: they are
+       - PRODUCTION CLASSES ONLY, 21 of them. The 17 test classes and the test factory are not deployed here: they are
          written against the TEKCO schema and reference objects, fields and record types that do
          not exist in this org, so they fail to compile. Coverage for a production deployment must
          come from the TEKCO org.
@@ -64,6 +64,7 @@
     <types>
         <members>TEKCO_AnonymizationAuditService</members>
         <members>TEKCO_AnonymizationByIdController</members>
+        <members>TEKCO_AnonymizationByIdScopeService</members>
         <members>TEKCO_AnonymizationBypassService</members>
         <members>TEKCO_AnonymizationChainRunner</members>
         <members>TEKCO_AnonymizationConfigSelector</members>
@@ -128,6 +129,7 @@
         <members>TEKCO_AnonymizationOrgConfig__mdt.TEKCO_ExternalIdFields__c</members>
         <members>TEKCO_AnonymizationOrgConfig__mdt.TEKCO_FunctionalIdField__c</members>
         <members>TEKCO_AnonymizationOrgConfig__mdt.TEKCO_OrgDomain__c</members>
+        <members>TEKCO_AnonymizationOrgConfig__mdt.TEKCO_RecordCountryField__c</members>
         <members>TEKCO_AnonymizationPattern__mdt.TEKCO_BaseEmail__c</members>
         <members>TEKCO_AnonymizationPattern__mdt.TEKCO_Description__c</members>
         <members>TEKCO_AnonymizationPattern__mdt.TEKCO_ExternalIdField__c</members>

@@ -3,13 +3,6 @@
  */
 public inherited sharing class TEKCO_FieldHistoryDeleteService {
 
-
-    public class DeleteOutcome {
-        public Integer      recordsDeleted = 0;
-        public Integer      recordsFailed  = 0;
-        public List<String> errors         = new List<String>();
-    }
-
     /** Keeps the history rows whose field is anonymized on their parent's record type. */
     public static List<SObject> rowsCoveredByConfigs(
         List<SObject> rows,
@@ -17,15 +10,17 @@ public inherited sharing class TEKCO_FieldHistoryDeleteService {
         String parentIdFieldName,
         List<TEKCO_AnonymizationFieldConfig__mdt> configs
     ) {
-        Map<String, List<Set<String>>> recordTypesByField = new Map<String, List<Set<String>>>();
+        Map<String, List<TEKCO_AnonymizationFieldConfig__mdt>> configsByField =
+            new Map<String, List<TEKCO_AnonymizationFieldConfig__mdt>>();
         Boolean needsRecordTypes = false;
         for (TEKCO_AnonymizationFieldConfig__mdt config : configs) {
             if (String.isBlank(config.TEKCO_FieldApiName__c)) continue;
             String field = config.TEKCO_FieldApiName__c.toLowerCase();
-            if (!recordTypesByField.containsKey(field)) recordTypesByField.put(field, new List<Set<String>>());
-            Set<String> covered = TEKCO_AnonymizationConfigSelector.recordTypesOf(config);
-            recordTypesByField.get(field).add(covered);
-            if (!covered.isEmpty()) needsRecordTypes = true;
+            if (!configsByField.containsKey(field)) {
+                configsByField.put(field, new List<TEKCO_AnonymizationFieldConfig__mdt>());
+            }
+            configsByField.get(field).add(config);
+            if (TEKCO_AnonymizationConfigSelector.isRecordTypeScoped(config)) needsRecordTypes = true;
         }
 
         Map<Id, String> recordTypeByParentId = needsRecordTypes
@@ -35,11 +30,11 @@ public inherited sharing class TEKCO_FieldHistoryDeleteService {
         List<SObject> kept = new List<SObject>();
         for (SObject row : rows) {
             String field = String.valueOf(row.get('Field'));
-            List<Set<String>> rules = field == null ? null : recordTypesByField.get(field.toLowerCase());
+            List<TEKCO_AnonymizationFieldConfig__mdt> rules = field == null ? null : configsByField.get(field.toLowerCase());
             if (rules == null) continue;
             String parentRecordType = recordTypeByParentId.get((Id) row.get(parentIdFieldName));
-            for (Set<String> covered : rules) {
-                if (covered.isEmpty() || covered.contains(parentRecordType)) {
+            for (TEKCO_AnonymizationFieldConfig__mdt rule : rules) {
+                if (TEKCO_AnonymizationConfigSelector.appliesToRecordType(rule, parentRecordType)) {
                     kept.add(row);
                     break;
                 }
@@ -61,21 +56,22 @@ public inherited sharing class TEKCO_FieldHistoryDeleteService {
             if (parentId != null) parentIds.add(parentId);
         }
         if (parentIds.isEmpty()) return recordTypeByParentId;
+        Map<Id, String> devNameById = TEKCO_AnonymizationOrgConfigService.recordTypeDevNamesById(objectApiName);
         for (SObject parent : Database.queryWithBinds(
-            'SELECT Id, RecordType.DeveloperName FROM ' + objectApiName + ' WHERE Id IN :parentIds',
+            TEKCO_AnonymizationScopeQueryBuilder.buildByIdScopeQuery(
+                objectApiName, new Set<String>{ 'Id', 'RecordTypeId' }, 'parentIds'
+            ),
             new Map<String, Object>{ 'parentIds' => parentIds },
             AccessLevel.SYSTEM_MODE
         )) {
-            SObject recordType = parent.getSObject('RecordType');
-            if (recordType != null) {
-                recordTypeByParentId.put(parent.Id, (String) recordType.get('DeveloperName'));
-            }
+            String devName = devNameById.get((Id) parent.get('RecordTypeId'));
+            if (devName != null) recordTypeByParentId.put(parent.Id, devName);
         }
         return recordTypeByParentId;
     }
 
-    public static DeleteOutcome deleteHistoryRecords(List<SObject> scope) {
-        DeleteOutcome outcome = new DeleteOutcome();
+    public static TEKCO_AnonymizationRunContext.DeleteOutcome deleteHistoryRecords(List<SObject> scope) {
+        TEKCO_AnonymizationRunContext.DeleteOutcome outcome = new TEKCO_AnonymizationRunContext.DeleteOutcome();
         if (scope == null || scope.isEmpty()) return outcome;
 
         for (Database.DeleteResult deleteResult : Database.delete(scope, false)) {
@@ -83,15 +79,8 @@ public inherited sharing class TEKCO_FieldHistoryDeleteService {
                 outcome.recordsDeleted++;
             } else {
                 outcome.recordsFailed++;
-                if (outcome.errors.size() < TEKCO_AnonymizationRunContext.MAX_CAPTURED_ERRORS) {
-                    List<String> messages = new List<String>();
-                    for (Database.Error dmlError : deleteResult.getErrors()) {
-                        messages.add(dmlError.getMessage());
-                    }
-                    outcome.errors.add(TEKCO_AnonymizationRunContext.cap(
-                        deleteResult.getId() + ': ' + String.join(messages, '; ')
-                    ));
-                }
+                TEKCO_AnonymizationRunContext.addCapped(outcome.errors,
+                    TEKCO_AnonymizationRunContext.dmlErrorLine(null, deleteResult.getId(), deleteResult.getErrors()));
             }
         }
         return outcome;

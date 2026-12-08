@@ -2,19 +2,6 @@
 private class TEKCO_AnonymizationPreviewServiceTest {
 
     /** First object carrying an active field-level config in this org, or null. */
-    private static String anyConfiguredObject() {
-        for (TEKCO_AnonymizationFieldConfig__mdt fc : [
-            SELECT TEKCO_ObjectApiName__c
-            FROM TEKCO_AnonymizationFieldConfig__mdt
-            WHERE TEKCO_IsActive__c = true
-              AND TEKCO_PatternType__c != 'DELETE_CONTENT_DOCUMENT'
-            LIMIT 1
-        ]) {
-            return fc.TEKCO_ObjectApiName__c;
-        }
-        return null;
-    }
-
     @isTest
     static void previewByCriteria_unconfiguredObjectIsRejected() {
         Test.startTest();
@@ -45,7 +32,7 @@ private class TEKCO_AnonymizationPreviewServiceTest {
 
     @isTest
     static void previewByIds_withoutIdsReturnsAWarningRatherThanThrowing() {
-        String objectApiName = anyConfiguredObject();
+        String objectApiName = TEKCO_AnonymizationTestFactory.anyConfiguredObject();
         if (objectApiName == null) return;   // org without configuration: nothing to assert
 
         Test.startTest();
@@ -60,7 +47,7 @@ private class TEKCO_AnonymizationPreviewServiceTest {
 
     @isTest
     static void previewByCriteria_performsNoDml() {
-        String objectApiName = anyConfiguredObject();
+        String objectApiName = TEKCO_AnonymizationTestFactory.anyConfiguredObject();
         if (objectApiName == null) return;
 
         Test.startTest();
@@ -81,7 +68,7 @@ private class TEKCO_AnonymizationPreviewServiceTest {
 
     @isTest
     static void previewByCriteria_sampleSizeIsCappedWhateverTheCallerAsks() {
-        String objectApiName = anyConfiguredObject();
+        String objectApiName = TEKCO_AnonymizationTestFactory.anyConfiguredObject();
         if (objectApiName == null) return;
 
         Test.startTest();
@@ -97,7 +84,7 @@ private class TEKCO_AnonymizationPreviewServiceTest {
 
     @isTest
     static void previewByCriteria_allFieldsExcludedIsExplained() {
-        String objectApiName = anyConfiguredObject();
+        String objectApiName = TEKCO_AnonymizationTestFactory.anyConfiguredObject();
         if (objectApiName == null) return;
 
         List<String> allKeys = new List<String>();

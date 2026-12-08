@@ -12,6 +12,7 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
         public String  brandCodeField;
         public String  brandCountryField;
         public String  brandLookupFieldOnRecord;
+        public String  recordCountryField;
         public String  externalIdFields;
 
         public Boolean usesBrandObject() {
@@ -42,6 +43,7 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
                     TEKCO_BrandCodeField__c,
                     TEKCO_BrandCountryField__c,
                     TEKCO_BrandLookupFieldOnRecord__c,
+                    TEKCO_RecordCountryField__c,
                     TEKCO_ExternalIdFields__c
                 FROM TEKCO_AnonymizationOrgConfig__mdt
                 WHERE TEKCO_OrgDomain__c = :currentDomain
@@ -60,6 +62,7 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
             cfg.brandCodeField             = mdtRecord.TEKCO_BrandCodeField__c;
             cfg.brandCountryField          = mdtRecord.TEKCO_BrandCountryField__c;
             cfg.brandLookupFieldOnRecord   = mdtRecord.TEKCO_BrandLookupFieldOnRecord__c;
+            cfg.recordCountryField         = mdtRecord.TEKCO_RecordCountryField__c;
             cfg.externalIdFields           = mdtRecord.TEKCO_ExternalIdFields__c;
         } else {
             // Default: TEKCO standard config
@@ -69,6 +72,7 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
             cfg.brandCodeField             = null;
             cfg.brandCountryField          = null;
             cfg.brandLookupFieldOnRecord   = null;
+            cfg.recordCountryField         = DEFAULT_RECORD_COUNTRY_FIELD;
             cfg.externalIdFields           = 'TEKCO_DataMigrationId__c,TEKCO_ExternalId__c,TEKCO_FhirId__c';
         }
 
@@ -88,23 +92,6 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
     private static void setConfigForTest(OrgConfig cfg) {
         cachedConfig = cfg;
         externalIdFieldsCache = new Map<String, List<String>>();
-    }
-
-    public class ProductionOrgException extends Exception {}
-
-    @TestVisible public static Boolean isSandboxCached = null;
-
-    public static void assertIsSandbox() {
-        if (isSandboxCached == null) {
-            Organization org = [SELECT IsSandbox FROM Organization LIMIT 1];
-            isSandboxCached = org.IsSandbox;
-        }
-        if (!isSandboxCached) {
-            throw new ProductionOrgException(
-                'ABORT: Data anonymization is not allowed on Production orgs. ' +
-                'This operation has been blocked. No data was modified.'
-            );
-        }
     }
 
     private static Map<String, Schema.DescribeSObjectResult> describeCache =
@@ -204,31 +191,11 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
         );
     }
 
-    public static String buildBrandCondition(String objectApiName, List<String> selectedBrands) {
-        if (selectedBrands == null || selectedBrands.isEmpty()) return null;
-        List<String> brands = realBrands(selectedBrands);
-        Boolean noBrand = selectedBrands.contains(NO_BRAND);
-
-        String brandPath = brandFieldPath(objectApiName);
-        if (brandPath != null) {
-            String nullField = brandPath.contains('.')
-                ? brandPath.substringBefore('.').replaceAll('__r$', '__c')
-                : brandPath;
-            return valueCondition(brandPath, nullField, brands, noBrand);
-        }
-        if (getConfig().usesBrandObject()) return null;
-        if (hasField(objectApiName, 'TEKCO_Country__c')) {
-            return valueCondition('TEKCO_Country__c', 'TEKCO_Country__c', getCountriesForBrands(brands), noBrand);
-        }
-        return null;
-    }
-
     public static String brandFieldPath(String objectApiName) {
         OrgConfig cfg = getConfig();
         if (cfg.usesBrandObject()) {
             if (String.isBlank(cfg.brandLookupFieldOnRecord) || String.isBlank(cfg.brandCodeField)) return null;
-            String lookupFieldApiName = cfg.brandLookupFieldOnRecord.replaceAll('__r$', '__c');
-            if (!leadsTo(objectApiName, lookupFieldApiName, cfg.brandObjectApiName)) return null;
+            if (!leadsTo(objectApiName, lookupFieldOf(cfg.brandLookupFieldOnRecord), cfg.brandObjectApiName)) return null;
             return cfg.brandLookupFieldOnRecord + '.' + cfg.brandCodeField;
         }
         return hasField(objectApiName, BRAND_FIELD) ? BRAND_FIELD : null;
@@ -281,11 +248,81 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
         return value == null || String.isBlank(String.valueOf(value)) ? NO_BRAND : String.valueOf(value);
     }
 
-    public static final String NO_RECORD_CONDITION = 'Id = null';
     public static final String BRAND_FIELD         = 'TEKCO_Brand__c';
+    public static final String DEFAULT_RECORD_COUNTRY_FIELD = 'TEKCO_Country__c';
+
+    public static String lookupFieldOf(String relationshipName) {
+        return relationshipName.replaceAll('__r$', '__c');
+    }
 
     public static Boolean hasRecordTypes(String objectApiName) {
         return hasField(objectApiName, 'recordtypeid');
+    }
+
+    public static Map<Id, String> recordTypeDevNamesById(String objectApiName) {
+        Map<Id, String> byId = new Map<Id, String>();
+        Schema.DescribeSObjectResult describeResult = getDescribe(objectApiName);
+        if (describeResult == null || !hasRecordTypes(objectApiName)) return byId;
+        for (Schema.RecordTypeInfo info : describeResult.getRecordTypeInfosById().values()) {
+            byId.put(info.getRecordTypeId(), info.getDeveloperName());
+        }
+        return byId;
+    }
+
+    public static Set<String> recordTypeDevNames(String objectApiName) {
+        return new Set<String>(recordTypeDevNamesById(objectApiName).values());
+    }
+
+    public static List<Map<String, String>> brandOptions() {
+        OrgConfig cfg = getConfig();
+        List<Map<String, String>> options = new List<Map<String, String>>{
+            new Map<String, String>{ 'label' => NO_BRAND, 'value' => NO_BRAND }
+        };
+
+        if (cfg.usesBrandObject()) {
+            if (String.isBlank(cfg.brandCodeField)) {
+                throw TEKCO_AnonymizationGuard.rejection(
+                    'Org config error: TEKCO_BrandObjectApiName__c and TEKCO_BrandCodeField__c must be set when using a brand object.'
+                );
+            }
+            String labelField = String.isNotBlank(cfg.brandCountryField)
+                ? cfg.brandCodeField + ', ' + cfg.brandCountryField
+                : cfg.brandCodeField;
+            try {
+                for (SObject rec : Database.query(
+                    'SELECT ' + labelField + ' FROM ' + cfg.brandObjectApiName + ' ORDER BY ' + cfg.brandCodeField
+                )) {
+                    String code    = String.valueOf(rec.get(cfg.brandCodeField));
+                    String country = String.isNotBlank(cfg.brandCountryField)
+                        ? String.valueOf(rec.get(cfg.brandCountryField)) : null;
+                    String label   = String.isNotBlank(country) ? code + ' (' + country + ')' : code;
+                    options.add(new Map<String, String>{ 'label' => label, 'value' => code });
+                }
+            } catch (Exception e) {
+                throw TEKCO_AnonymizationGuard.rejection(
+                    'Could not load brands from ' + cfg.brandObjectApiName + '. Error: ' + e.getMessage()
+                );
+            }
+            return options;
+        }
+
+        Map<String, Schema.SObjectField> accountFields = getFieldMap('Account');
+        Schema.SObjectField brandField = accountFields == null ? null : accountFields.get(BRAND_FIELD.toLowerCase());
+        if (brandField == null) {
+            throw TEKCO_AnonymizationGuard.rejection(
+                'Could not load TEKCO_Brands picklist values. Verify that Account.TEKCO_Brand__c uses the TEKCO_Brands global value set.'
+            );
+        }
+        for (Schema.PicklistEntry entry : brandField.getDescribe().getPicklistValues()) {
+            if (!entry.isActive()) continue;
+            options.add(new Map<String, String>{
+                'label' => entry.getLabel() == entry.getValue()
+                    ? entry.getLabel()
+                    : entry.getLabel() + ' (' + entry.getValue() + ')',
+                'value' => entry.getValue()
+            });
+        }
+        return options;
     }
 
     public static final String NO_BRAND = '(No brand)';
@@ -297,22 +334,6 @@ public inherited sharing class TEKCO_AnonymizationOrgConfigService {
             if (brand != NO_BRAND) brands.add(brand);
         }
         return brands;
-    }
-
-    public static String valueCondition(String field, String nullField, List<String> values, Boolean noValue) {
-        List<String> terms = new List<String>();
-        if (values != null && !values.isEmpty()) terms.add(field + ' IN (' + toInClause(values) + ')');
-        if (noValue == true) terms.add(nullField + ' = null');
-        if (terms.isEmpty()) return NO_RECORD_CONDITION;
-        return terms.size() == 1 ? terms[0] : '(' + String.join(terms, ' OR ') + ')';
-    }
-
-    public static String toInClause(List<String> values) {
-        List<String> escaped = new List<String>();
-        for (String value : values) {
-            escaped.add('\'' + String.escapeSingleQuotes(value) + '\'');
-        }
-        return String.join(escaped, ', ');
     }
 
     private static List<String> queryCountryColumn(

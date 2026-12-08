@@ -5,14 +5,8 @@ public inherited sharing class TEKCO_ContentDocumentDeleteService {
 
     private static final Integer DML_ROW_RESERVE = 200;
 
-    public class DeleteOutcome {
-        public Integer      recordsDeleted = 0;
-        public Integer      recordsFailed  = 0;
-        public List<String> errors         = new List<String>();
-    }
-
-    public static DeleteOutcome deleteForParentIds(Set<Id> parentIds) {
-        DeleteOutcome outcome = new DeleteOutcome();
+    public static TEKCO_AnonymizationRunContext.DeleteOutcome deleteForParentIds(Set<Id> parentIds) {
+        TEKCO_AnonymizationRunContext.DeleteOutcome outcome = new TEKCO_AnonymizationRunContext.DeleteOutcome();
         if (parentIds == null || parentIds.isEmpty()) return outcome;
 
         deleteServiceReports(parentIds, outcome);
@@ -21,7 +15,7 @@ public inherited sharing class TEKCO_ContentDocumentDeleteService {
         return outcome;
     }
 
-    private static void deleteServiceReports(Set<Id> parentIds, DeleteOutcome outcome) {
+    private static void deleteServiceReports(Set<Id> parentIds, TEKCO_AnonymizationRunContext.DeleteOutcome outcome) {
         if (!TEKCO_AnonymizationOrgConfigService.hasObject('ServiceReport')) return;
         try {
             List<SObject> serviceReports = Database.query(
@@ -29,11 +23,11 @@ public inherited sharing class TEKCO_ContentDocumentDeleteService {
             );
             deleteAll(serviceReports, 'ServiceReport', outcome);
         } catch (Exception e) {
-            addError(outcome, 'ServiceReport: ' + e.getMessage());
+            TEKCO_AnonymizationRunContext.addCapped(outcome.errors, 'ServiceReport: ' + e.getMessage());
         }
     }
 
-    private static void deleteContentDocuments(Set<Id> parentIds, DeleteOutcome outcome) {
+    private static void deleteContentDocuments(Set<Id> parentIds, TEKCO_AnonymizationRunContext.DeleteOutcome outcome) {
         Set<Id> contentDocumentIds = new Set<Id>();
         for (ContentDocumentLink cdl : [
             SELECT ContentDocumentId
@@ -49,7 +43,7 @@ public inherited sharing class TEKCO_ContentDocumentDeleteService {
         deleteAll(toDelete, 'ContentDocument', outcome);
     }
 
-    private static void deleteAttachments(Set<Id> parentIds, DeleteOutcome outcome) {
+    private static void deleteAttachments(Set<Id> parentIds, TEKCO_AnonymizationRunContext.DeleteOutcome outcome) {
         deleteAll(
             [SELECT Id FROM Attachment WHERE ParentId IN :parentIds],
             'Attachment',
@@ -57,7 +51,7 @@ public inherited sharing class TEKCO_ContentDocumentDeleteService {
         );
     }
 
-    private static void deleteAll(List<SObject> records, String label, DeleteOutcome outcome) {
+    private static void deleteAll(List<SObject> records, String label, TEKCO_AnonymizationRunContext.DeleteOutcome outcome) {
         if (records == null || records.isEmpty()) return;
 
         Integer budget = Limits.getLimitDmlRows() - Limits.getDmlRows() - DML_ROW_RESERVE;
@@ -73,9 +67,8 @@ public inherited sharing class TEKCO_ContentDocumentDeleteService {
                     outcome.recordsDeleted++;
                 } else {
                     outcome.recordsFailed++;
-                    List<String> msgs = new List<String>();
-                    for (Database.Error e : dr.getErrors()) msgs.add(e.getMessage());
-                    addError(outcome, label + ' ' + dr.getId() + ': ' + String.join(msgs, '; '));
+                    TEKCO_AnonymizationRunContext.addCapped(outcome.errors,
+                        TEKCO_AnonymizationRunContext.dmlErrorLine(label, dr.getId(), dr.getErrors()));
                 }
             }
             processed += sliceSize;
@@ -85,14 +78,8 @@ public inherited sharing class TEKCO_ContentDocumentDeleteService {
         if (processed < records.size()) {
             Integer remaining = records.size() - processed;
             outcome.recordsFailed += remaining;
-            addError(outcome, label + ': DML row limit reached, ' + remaining
+            TEKCO_AnonymizationRunContext.addCapped(outcome.errors, label + ': DML row limit reached, ' + remaining
                 + ' record(s) not deleted. Re-run the anonymization to remove the remainder.');
-        }
-    }
-
-    private static void addError(DeleteOutcome outcome, String message) {
-        if (outcome.errors.size() < TEKCO_AnonymizationRunContext.MAX_CAPTURED_ERRORS) {
-            outcome.errors.add(TEKCO_AnonymizationRunContext.cap(message));
         }
     }
 }

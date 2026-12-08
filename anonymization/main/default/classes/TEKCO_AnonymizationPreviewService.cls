@@ -22,6 +22,61 @@ public without sharing class TEKCO_AnonymizationPreviewService {
         @AuraEnabled public List<String>  warnings          = new List<String>();
     }
 
+    public class PreviewCountDTO {
+        @AuraEnabled public String  objectApiName;
+        @AuraEnabled public Integer count;
+        @AuraEnabled public Boolean isContentDocOnly;
+        @AuraEnabled public String  brandFilter;
+    }
+
+    public static List<PreviewCountDTO> countScope(
+        List<String> selectedBrands,
+        List<String> objectApiNames,
+        List<String> selectedRecordTypes,
+        List<String> excludedFields
+    ) {
+        Map<String, List<TEKCO_AnonymizationFieldConfig__mdt>> configsByObject =
+            TEKCO_AnonymizationConfigSelector.byObject(
+                TEKCO_AnonymizationConfigSelector.scopedConfigs(objectApiNames, selectedRecordTypes, asSet(excludedFields))
+            );
+        TEKCO_AnonymizationGuard.assertQueryBudget(objectApiNames.size());
+
+        Boolean hasBrandSelection = selectedBrands != null && !selectedBrands.isEmpty();
+        List<PreviewCountDTO> results = new List<PreviewCountDTO>();
+        for (String objectApiName : objectApiNames) {
+            PreviewCountDTO dto = new PreviewCountDTO();
+            dto.objectApiName   = objectApiName;
+            dto.isContentDocOnly = false;
+            List<TEKCO_AnonymizationFieldConfig__mdt> configs = configsByObject.get(objectApiName);
+            if (configs == null) {
+                dto.count = 0;
+                results.add(dto);
+                continue;
+            }
+
+            Integer contentDoc = 0;
+            for (TEKCO_AnonymizationFieldConfig__mdt fc : configs) {
+                if (TEKCO_AnonymizationPatternService.isContentDocPattern(fc.TEKCO_PatternType__c)) contentDoc++;
+            }
+            dto.isContentDocOnly = contentDoc == configs.size();
+
+            try {
+                if (hasBrandSelection) {
+                    dto.brandFilter = TEKCO_AnonymizationScopeQueryBuilder.brandFilter(
+                        objectApiName, selectedBrands, configs
+                    ).kind;
+                }
+                dto.count = Database.countQuery(TEKCO_AnonymizationScopeQueryBuilder.buildCountQuery(
+                    objectApiName, selectedBrands, selectedRecordTypes, configs
+                ));
+            } catch (Exception e) {
+                dto.count = -1;
+            }
+            results.add(dto);
+        }
+        return results;
+    }
+
     public static PreviewSampleDTO previewByCriteria(
         String objectApiName,
         List<String> selectedBrands,
@@ -32,14 +87,12 @@ public without sharing class TEKCO_AnonymizationPreviewService {
         String safeObject = TEKCO_AnonymizationGuard.requireConfiguredObject(objectApiName);
 
         List<TEKCO_AnonymizationFieldConfig__mdt> configs =
-            filterConfigs(loadConfigs(safeObject), selectedRecordTypes, excludedFields);
+            scopedConfigs(safeObject, selectedRecordTypes, excludedFields);
 
-        List<String> conditions = new List<String>();
-        conditions.add(TEKCO_AnonymizationScopeQueryBuilder.brandCondition(safeObject, selectedBrands, configs));
-        conditions.add(TEKCO_AnonymizationScopeQueryBuilder.recordTypeCondition(
-            safeObject, selectedRecordTypes, configs
-        ));
-        conditions.add(TEKCO_AnonymizationScopeQueryBuilder.combineAdditionalFilters(configs));
+        List<String> conditions = TEKCO_AnonymizationScopeQueryBuilder.criteriaConditions(
+            safeObject, selectedBrands, selectedRecordTypes, configs,
+            TEKCO_AnonymizationScopeQueryBuilder.combineAdditionalFilters(configs)
+        );
 
         return runPreview(safeObject, configs, conditions, null, sampleSize);
     }
@@ -67,7 +120,7 @@ public without sharing class TEKCO_AnonymizationPreviewService {
         }
 
         List<TEKCO_AnonymizationFieldConfig__mdt> configs =
-            filterConfigs(loadConfigs(safeObject), null, excludedFields);
+            scopedConfigs(safeObject, null, excludedFields);
 
         return runPreview(
             safeObject, configs, new List<String>{ 'Id IN :sampleIds' },
@@ -103,10 +156,9 @@ public without sharing class TEKCO_AnonymizationPreviewService {
         }
 
         Integer limitSize = boundedSize(sampleSize);
-        String soql = TEKCO_AnonymizationScopeQueryBuilder.selectClause(selection.fields)
-            + ' FROM ' + objectApiName
-            + TEKCO_AnonymizationScopeQueryBuilder.whereClause(conditions)
-            + ' LIMIT ' + limitSize;
+        String soql = TEKCO_AnonymizationScopeQueryBuilder.buildSampleQuery(
+            objectApiName, selection.fields, conditions, limitSize
+        );
 
         List<SObject> sample;
         try {
@@ -126,7 +178,7 @@ public without sharing class TEKCO_AnonymizationPreviewService {
         }
 
         Map<Id, String> recordTypeDevNameById = selection.needsRecordTypeId
-            ? TEKCO_AnonymizationConfigSelector.recordTypeDevNamesById(objectApiName)
+            ? TEKCO_AnonymizationOrgConfigService.recordTypeDevNamesById(objectApiName)
             : new Map<Id, String>();
 
         for (SObject record : sample) {
@@ -142,7 +194,7 @@ public without sharing class TEKCO_AnonymizationPreviewService {
             if (outcome.toDelete) {
                 result.recordsToDelete++;
                 result.rows.add(deletionRow(
-                    record.Id, TEKCO_AnonymizationScopeQueryBuilder.emailMessagePatternOf(selection.validConfigs)
+                    record.Id, TEKCO_AnonymizationConfigSelector.emailMessagePatternOf(selection.validConfigs)
                 ));
                 continue;
             }
@@ -175,34 +227,16 @@ public without sharing class TEKCO_AnonymizationPreviewService {
         return row;
     }
 
-    private static List<TEKCO_AnonymizationFieldConfig__mdt> loadConfigs(String objectApiName) {
-        return [
-            SELECT DeveloperName, TEKCO_ObjectApiName__c, TEKCO_FieldApiName__c,
-                   TEKCO_PatternType__c, TEKCO_IsActive__c,
-                   TEKCO_RecordTypeDeveloperName__c, TEKCO_DeleteHistory__c,
-                   TEKCO_AdditionalFilter__c
-            FROM TEKCO_AnonymizationFieldConfig__mdt
-            WHERE TEKCO_ObjectApiName__c = :objectApiName AND TEKCO_IsActive__c = true
-        ];
+    private static List<TEKCO_AnonymizationFieldConfig__mdt> scopedConfigs(
+        String objectApiName, List<String> selectedRecordTypes, List<String> excludedFields
+    ) {
+        return TEKCO_AnonymizationConfigSelector.scopedConfigs(
+            new List<String>{ objectApiName }, selectedRecordTypes, asSet(excludedFields)
+        );
     }
 
-    private static List<TEKCO_AnonymizationFieldConfig__mdt> filterConfigs(
-        List<TEKCO_AnonymizationFieldConfig__mdt> configs,
-        List<String> selectedRecordTypes,
-        List<String> excludedFields
-    ) {
-        Set<String> excluded = excludedFields == null
-            ? new Set<String>() : new Set<String>(excludedFields);
-
-        List<TEKCO_AnonymizationFieldConfig__mdt> kept =
-            new List<TEKCO_AnonymizationFieldConfig__mdt>();
-        for (TEKCO_AnonymizationFieldConfig__mdt fc
-                : TEKCO_AnonymizationConfigSelector.filterByRecordTypes(configs, selectedRecordTypes)) {
-            String fieldKey = TEKCO_AnonymizationConfigSelector.configKey(fc);
-            if (excluded.contains(fieldKey)) continue;
-            kept.add(fc);
-        }
-        return kept;
+    private static Set<String> asSet(List<String> values) {
+        return values == null ? new Set<String>() : new Set<String>(values);
     }
 
     private static String patternTypeFor(

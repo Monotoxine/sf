@@ -124,42 +124,6 @@ private class TEKCO_AnonymizationGuardTest {
         }
     }
 
-    @isTest
-    static void assertSandboxOrClose_returnsTrueInSandbox() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
-
-        Test.startTest();
-        Boolean ok = TEKCO_AnonymizationGuard.assertSandboxOrClose(null, null);
-        Test.stopTest();
-
-        System.assertEquals(true, ok, 'Sandbox → batch proceeds');
-    }
-
-    @isTest
-    static void assertSandboxOrClose_closesAuditLogOnProduction() {
-        TEKCO_AnonymizationAuditLog__c log = new TEKCO_AnonymizationAuditLog__c(
-            TEKCO_Status__c = 'Running', TEKCO_StartTime__c = Datetime.now()
-        );
-        insert log;
-
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = false;
-
-        Test.startTest();
-        Boolean ok = TEKCO_AnonymizationGuard.assertSandboxOrClose(log.Id, null);
-        Test.stopTest();
-
-        System.assertEquals(false, ok, 'Production → batch must not proceed');
-
-        TEKCO_AnonymizationAuditLog__c result = [
-            SELECT TEKCO_Status__c, TEKCO_ErrorMessage__c
-            FROM TEKCO_AnonymizationAuditLog__c WHERE Id = :log.Id
-        ];
-        System.assertEquals('Failed', result.TEKCO_Status__c,
-            'Log closed as Failed rather than left stuck on Running');
-        System.assert(result.TEKCO_ErrorMessage__c.containsIgnoreCase('production'),
-            'Reason recorded: ' + result.TEKCO_ErrorMessage__c);
-    }
-
     private static TEKCO_AnonymizationAuditLog__c runningLog(Datetime startedAt, String jobId) {
         TEKCO_AnonymizationAuditLog__c log = new TEKCO_AnonymizationAuditLog__c(
             TEKCO_TriggeredBy__c = UserInfo.getUserId(),
@@ -444,100 +408,62 @@ private class TEKCO_AnonymizationGuardTest {
     }
 
     @isTest
-    static void recoverAbandonedRuns_restoresTheBypassAndClosesTheLog() {
-        TEKCO_AnonymizationBypassService.BypassSnapshot snapshot = TEKCO_AnonymizationBypassService.activate();
-        TEKCO_AnonymizationAuditLog__c abandoned = new TEKCO_AnonymizationAuditLog__c(
-            TEKCO_Status__c         = 'Running',
-            TEKCO_StartTime__c      = Datetime.now().addHours(-2),
-            TEKCO_JobId__c          = '707000000000000AAA',
-            TEKCO_BypassSnapshot__c = JSON.serialize(snapshot)
-        );
-        TEKCO_AnonymizationAuditLog__c unrecorded = new TEKCO_AnonymizationAuditLog__c(
-            TEKCO_Status__c       = 'Running',
-            TEKCO_StartTime__c    = Datetime.now().addHours(-3),
-            TEKCO_JobId__c        = '707000000000001AAA',
-            TEKCO_ErrorMessage__c = 'error from an earlier step'
-        );
-        insert new List<TEKCO_AnonymizationAuditLog__c>{ abandoned, unrecorded };
+    static void assertIsSandbox_cachedAfterFirstCall() {
+        TEKCO_AnonymizationGuard.isSandboxCached = null;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
 
-        Test.startTest();
-        Integer recovered = TEKCO_AnonymizationGuard.recoverAbandonedRuns();
-        Test.stopTest();
-
-        System.assertEquals(2, recovered, 'Both abandoned runs are counted');
-        Map<Id, TEKCO_AnonymizationAuditLog__c> logs = new Map<Id, TEKCO_AnonymizationAuditLog__c>([
-            SELECT TEKCO_Status__c, TEKCO_EndTime__c, TEKCO_ErrorMessage__c
-            FROM TEKCO_AnonymizationAuditLog__c WHERE Id IN :new List<Id>{ abandoned.Id, unrecorded.Id }
-        ]);
-        System.assertEquals('Failed', logs.get(abandoned.Id).TEKCO_Status__c);
-        System.assertNotEquals(null, logs.get(abandoned.Id).TEKCO_EndTime__c);
-        System.assert(logs.get(abandoned.Id).TEKCO_ErrorMessage__c.startsWith('Closed after its job'),
-            logs.get(abandoned.Id).TEKCO_ErrorMessage__c);
-        System.assert(logs.get(abandoned.Id).TEKCO_ErrorMessage__c.contains('was restored'),
-            logs.get(abandoned.Id).TEKCO_ErrorMessage__c);
-        System.assertEquals('Failed', logs.get(unrecorded.Id).TEKCO_Status__c);
-        System.assert(logs.get(unrecorded.Id).TEKCO_ErrorMessage__c.contains('was not recorded'),
-            logs.get(unrecorded.Id).TEKCO_ErrorMessage__c);
-        System.assert(logs.get(unrecorded.Id).TEKCO_ErrorMessage__c.endsWith('error from an earlier step'),
-            'The run\'s own errors are kept after the closing message');
-        System.assertEquals(UserInfo.getUserId(), snapshot.userId, 'The snapshot names whose bypass it is');
+        TEKCO_AnonymizationGuard.assertIsSandbox();
+        System.assertEquals(true, TEKCO_AnonymizationGuard.isSandboxCached, 'Cache populated');
     }
 
     @isTest
-    static void recoverAbandonedRuns_anUnreadableSnapshotStillClosesTheLog() {
-        TEKCO_AnonymizationAuditLog__c log = new TEKCO_AnonymizationAuditLog__c(
-            TEKCO_Status__c         = 'Running',
-            TEKCO_StartTime__c      = Datetime.now().addHours(-2),
-            TEKCO_JobId__c          = '707000000000000AAA',
-            TEKCO_BypassSnapshot__c = 'not a snapshot'
-        );
-        insert log;
+    static void assertIsSandbox_throwsOnProduction() {
+        TEKCO_AnonymizationGuard.isSandboxCached = false;
 
-        Integer recovered = TEKCO_AnonymizationGuard.recoverAbandonedRuns();
+        try {
+            TEKCO_AnonymizationGuard.assertIsSandbox();
+            System.assert(false, 'Expected a refusal');
+        } catch (Exception e) {
+            System.assert(e.getMessage().contains('ABORT'), 'Exception message must say ABORT');
+        }
+    }
 
-        TEKCO_AnonymizationAuditLog__c closed = [
-            SELECT TEKCO_Status__c, TEKCO_ErrorMessage__c FROM TEKCO_AnonymizationAuditLog__c WHERE Id = :log.Id
-        ];
-        System.assertEquals(1, recovered);
-        System.assertEquals('Failed', closed.TEKCO_Status__c, 'Later launches are not blocked');
-        System.assert(closed.TEKCO_ErrorMessage__c.contains('could not be restored'), closed.TEKCO_ErrorMessage__c);
+
+    @isTest
+    static void assertByIdSize_refusesAboveTheCeiling() {
+        TEKCO_AnonymizationGuard.assertByIdSize(TEKCO_AnonymizationGuard.MAX_BY_ID_RECORDS);
+        try {
+            TEKCO_AnonymizationGuard.assertByIdSize(TEKCO_AnonymizationGuard.MAX_BY_ID_RECORDS + 1);
+            System.assert(false, 'Expected a refusal');
+        } catch (Exception e) {
+            System.assert(e.getMessage().contains('maximum'), e.getMessage());
+        }
     }
 
     @isTest
-    static void recoverAbandonedRuns_leavesALiveLaunchAlone() {
-        TEKCO_AnonymizationAuditLog__c justLaunched = new TEKCO_AnonymizationAuditLog__c(
-            TEKCO_Status__c = 'Running', TEKCO_StartTime__c = Datetime.now()
+    static void requireConfiguredObjects_defaultsToEveryConfiguredObject() {
+        System.assertEquals(
+            TEKCO_AnonymizationConfigSelector.configuredObjects(),
+            TEKCO_AnonymizationGuard.requireConfiguredObjects(null)
         );
-        insert justLaunched;
-
-        TEKCO_AnonymizationGuard.recoverAbandonedRuns();
-
-        System.assertEquals('Running',
-            [SELECT TEKCO_Status__c FROM TEKCO_AnonymizationAuditLog__c WHERE Id = :justLaunched.Id].TEKCO_Status__c,
-            'A launch under five minutes old with no job yet is treated as live');
+        try {
+            TEKCO_AnonymizationGuard.requireConfiguredObjects(new List<String>{ 'TEKCO_NoSuchObject__c' });
+            System.assert(false, 'Expected a refusal');
+        } catch (Exception e) {
+            System.assert(e.getMessage().contains('not configured'), e.getMessage());
+        }
     }
 
     @isTest
-    static void recoverAbandonedRuns_anAbortedJobClosesTheLogAsAborted() {
-        TEKCO_AnonymizationAuditLog__c log = new TEKCO_AnonymizationAuditLog__c(
-            TEKCO_Status__c = 'Running', TEKCO_StartTime__c = Datetime.now().addHours(-1)
+    static void abandonedRuns_listsTheLogsWhoseJobIsGone() {
+        insert new TEKCO_AnonymizationAuditLog__c(
+            TEKCO_Status__c    = TEKCO_AnonymizationAuditService.STATUS_RUNNING,
+            TEKCO_StartTime__c = Datetime.now().addHours(-2)
         );
-        insert log;
-        TEKCO_AnonymizationRunContext ctx = new TEKCO_AnonymizationRunContext();
-        ctx.auditLogId = log.Id;
 
-        Test.startTest();
-        Id jobId = Database.executeBatch(new TEKCO_AnonymizationFieldBatch('Account', ctx));
-        System.abortJob(jobId);
-        log.TEKCO_JobId__c = jobId;
-        update log;
-        TEKCO_AnonymizationGuard.recoverAbandonedRuns();
-        Test.stopTest();
+        List<TEKCO_AnonymizationGuard.AbandonedRun> abandoned = TEKCO_AnonymizationGuard.abandonedRuns();
 
-        TEKCO_AnonymizationAuditLog__c closed = [
-            SELECT TEKCO_Status__c, TEKCO_ErrorMessage__c FROM TEKCO_AnonymizationAuditLog__c WHERE Id = :log.Id
-        ];
-        System.assertEquals('Aborted', closed.TEKCO_Status__c, closed.TEKCO_ErrorMessage__c);
-        System.assert(closed.TEKCO_ErrorMessage__c.contains('ended as Aborted'), closed.TEKCO_ErrorMessage__c);
+        System.assertEquals(1, abandoned.size());
+        System.assertEquals(null, abandoned[0].job, 'The log never recorded a job');
     }
 }

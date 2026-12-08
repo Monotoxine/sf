@@ -27,7 +27,7 @@ private class TEKCO_ContentDocumentDeleteServiceTest {
         Account acc = newAccountWithFile('WithDoc');
 
         Test.startTest();
-        TEKCO_ContentDocumentDeleteService.DeleteOutcome outcome =
+        TEKCO_AnonymizationRunContext.DeleteOutcome outcome =
             TEKCO_ContentDocumentDeleteService.deleteForParentIds(new Set<Id>{ acc.Id });
         Test.stopTest();
 
@@ -49,7 +49,7 @@ private class TEKCO_ContentDocumentDeleteServiceTest {
         insert new Attachment(ParentId = acc.Id, Name = 'b.txt', Body = Blob.valueOf('y'));
 
         Test.startTest();
-        TEKCO_ContentDocumentDeleteService.DeleteOutcome outcome =
+        TEKCO_AnonymizationRunContext.DeleteOutcome outcome =
             TEKCO_ContentDocumentDeleteService.deleteForParentIds(new Set<Id>{ acc.Id });
         Test.stopTest();
 
@@ -62,7 +62,7 @@ private class TEKCO_ContentDocumentDeleteServiceTest {
     @isTest
     static void deleteForParentIds_emptySet_returnsZeroes() {
         Test.startTest();
-        TEKCO_ContentDocumentDeleteService.DeleteOutcome outcome =
+        TEKCO_AnonymizationRunContext.DeleteOutcome outcome =
             TEKCO_ContentDocumentDeleteService.deleteForParentIds(new Set<Id>());
         Test.stopTest();
 
@@ -74,7 +74,7 @@ private class TEKCO_ContentDocumentDeleteServiceTest {
     @isTest
     static void deleteForParentIds_nullSet_returnsZeroes() {
         Test.startTest();
-        TEKCO_ContentDocumentDeleteService.DeleteOutcome outcome =
+        TEKCO_AnonymizationRunContext.DeleteOutcome outcome =
             TEKCO_ContentDocumentDeleteService.deleteForParentIds(null);
         Test.stopTest();
 
@@ -87,7 +87,7 @@ private class TEKCO_ContentDocumentDeleteServiceTest {
         insert acc;
 
         Test.startTest();
-        TEKCO_ContentDocumentDeleteService.DeleteOutcome outcome =
+        TEKCO_AnonymizationRunContext.DeleteOutcome outcome =
             TEKCO_ContentDocumentDeleteService.deleteForParentIds(new Set<Id>{ acc.Id });
         Test.stopTest();
 
@@ -104,7 +104,7 @@ private class TEKCO_ContentDocumentDeleteServiceTest {
         Account b = newAccountWithFile('Multi B');
 
         Test.startTest();
-        TEKCO_ContentDocumentDeleteService.DeleteOutcome outcome =
+        TEKCO_AnonymizationRunContext.DeleteOutcome outcome =
             TEKCO_ContentDocumentDeleteService.deleteForParentIds(new Set<Id>{ a.Id, b.Id });
         Test.stopTest();
 

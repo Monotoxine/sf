@@ -1,20 +1,9 @@
 @isTest
 private class TEKCO_AnonymizationAuditServiceTest {
 
-    private static TEKCO_AnonymizationAuditLog__c newLog() {
-        TEKCO_AnonymizationAuditLog__c log = new TEKCO_AnonymizationAuditLog__c(
-            TEKCO_TriggeredBy__c = UserInfo.getUserId(),
-            TEKCO_BrandFilter__c = 'TEST',
-            TEKCO_Status__c      = 'Running',
-            TEKCO_StartTime__c   = Datetime.now()
-        );
-        insert log;
-        return log;
-    }
-
     @isTest
     static void finalize_noFailures_marksSuccess() {
-        TEKCO_AnonymizationAuditLog__c log = newLog();
+        TEKCO_AnonymizationAuditLog__c log = TEKCO_AnonymizationTestFactory.newLog();
 
         Test.startTest();
         TEKCO_AnonymizationAuditService.finalize(log.Id, 10, 0, 2, 3, 0, new List<String>());
@@ -37,7 +26,7 @@ private class TEKCO_AnonymizationAuditServiceTest {
 
     @isTest
     static void finalize_withFailures_marksPartial() {
-        TEKCO_AnonymizationAuditLog__c log = newLog();
+        TEKCO_AnonymizationAuditLog__c log = TEKCO_AnonymizationTestFactory.newLog();
 
         Test.startTest();
         TEKCO_AnonymizationAuditService.finalize(
@@ -57,7 +46,7 @@ private class TEKCO_AnonymizationAuditServiceTest {
 
     @isTest
     static void markRunning_keepsRunningAndLeavesEndTimeNull() {
-        TEKCO_AnonymizationAuditLog__c log = newLog();
+        TEKCO_AnonymizationAuditLog__c log = TEKCO_AnonymizationTestFactory.newLog();
 
         Test.startTest();
         TEKCO_AnonymizationAuditService.markRunning(log.Id, 5, 1, new List<String>{ 'partial err' }, null);
@@ -76,7 +65,7 @@ private class TEKCO_AnonymizationAuditServiceTest {
 
     @isTest
     static void closeFailed_marksFailedAndAppendsChainError() {
-        TEKCO_AnonymizationAuditLog__c log = newLog();
+        TEKCO_AnonymizationAuditLog__c log = TEKCO_AnonymizationTestFactory.newLog();
 
         Test.startTest();
         TEKCO_AnonymizationAuditService.closeFailed(
@@ -107,7 +96,7 @@ private class TEKCO_AnonymizationAuditServiceTest {
 
     @isTest
     static void finalize_withFailedChunks_marksPartial() {
-        TEKCO_AnonymizationAuditLog__c log = newLog();
+        TEKCO_AnonymizationAuditLog__c log = TEKCO_AnonymizationTestFactory.newLog();
 
         Test.startTest();
         TEKCO_AnonymizationAuditService.finalize(log.Id, 10, 0, 0, 0, 1, new List<String>{ 'chunk' });
@@ -121,7 +110,7 @@ private class TEKCO_AnonymizationAuditServiceTest {
 
     @isTest
     static void finalize_withMoreErrorsThanTheFieldHolds_stillClosesTheLog() {
-        TEKCO_AnonymizationAuditLog__c log = newLog();
+        TEKCO_AnonymizationAuditLog__c log = TEKCO_AnonymizationTestFactory.newLog();
         List<String> errors = new List<String>();
         for (Integer i = 0; i < TEKCO_AnonymizationRunContext.MAX_ACCUMULATED_ERRORS; i++) {
             errors.add('x'.repeat(TEKCO_AnonymizationRunContext.MAX_ERROR_MSG_LENGTH));
@@ -146,7 +135,7 @@ private class TEKCO_AnonymizationAuditServiceTest {
 
     @isTest
     static void markRunning_withJobId_recordsIt() {
-        TEKCO_AnonymizationAuditLog__c log = newLog();
+        TEKCO_AnonymizationAuditLog__c log = TEKCO_AnonymizationTestFactory.newLog();
         Id jobId = '707000000000001AAA';
 
         Test.startTest();
@@ -157,5 +146,33 @@ private class TEKCO_AnonymizationAuditServiceTest {
             SELECT TEKCO_JobId__c FROM TEKCO_AnonymizationAuditLog__c WHERE Id = :log.Id
         ];
         System.assertEquals(String.valueOf(jobId), result.TEKCO_JobId__c, 'The running job is recorded');
+    }
+
+    @isTest
+    static void open_createsARunningLog() {
+        Id logId = TEKCO_AnonymizationAuditService.open(true, 'BY_ID (1 record(s))', 'Account', '{}');
+
+        TEKCO_AnonymizationAuditLog__c log = [
+            SELECT TEKCO_Status__c, TEKCO_RunMode__c, TEKCO_BypassSnapshot__c, TEKCO_StartTime__c
+            FROM TEKCO_AnonymizationAuditLog__c WHERE Id = :logId
+        ];
+        System.assertEquals(TEKCO_AnonymizationAuditService.STATUS_RUNNING, log.TEKCO_Status__c);
+        System.assertEquals(TEKCO_AnonymizationAuditService.RUN_MODE_BY_ID, log.TEKCO_RunMode__c);
+        System.assertEquals('{}', log.TEKCO_BypassSnapshot__c);
+        System.assertNotEquals(null, log.TEKCO_StartTime__c);
+        System.assertEquals(1, TEKCO_AnonymizationAuditService.runningLogs().size());
+    }
+
+    @isTest
+    static void recordRefused_closesTheLogWithTheReason() {
+        TEKCO_AnonymizationAuditService.recordRefused('ALL', 'ALL', 'Scheduled run not started: busy');
+
+        TEKCO_AnonymizationAuditLog__c log = [
+            SELECT TEKCO_Status__c, TEKCO_ErrorMessage__c, TEKCO_EndTime__c FROM TEKCO_AnonymizationAuditLog__c
+        ];
+        System.assertEquals(TEKCO_AnonymizationAuditService.STATUS_REFUSED, log.TEKCO_Status__c);
+        System.assert(log.TEKCO_ErrorMessage__c.contains('busy'));
+        System.assertNotEquals(null, log.TEKCO_EndTime__c);
+        System.assertEquals(0, TEKCO_AnonymizationAuditService.runningLogs().size());
     }
 }

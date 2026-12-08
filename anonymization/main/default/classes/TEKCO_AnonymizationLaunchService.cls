@@ -21,62 +21,102 @@ public with sharing class TEKCO_AnonymizationLaunchService {
         public String nothingToDoMessage;
     }
 
+    public static Id launchByCriteria(
+        List<String> selectedBrands,
+        List<String> selectedObjects,
+        List<String> excludedFields,
+        List<String> selectedRecordTypes,
+        List<String> disabledHistoryFields
+    ) {
+        List<String> objectApiNames = TEKCO_AnonymizationGuard.requireConfiguredObjects(selectedObjects);
+        if (objectApiNames.isEmpty()) {
+            throw TEKCO_AnonymizationGuard.rejection(
+                'No active field configurations found. Check TEKCO_AnonymizationFieldConfig__mdt records.'
+            );
+        }
+
+        LaunchRequest request = new LaunchRequest();
+        request.byId                = false;
+        request.objectApiNames      = objectApiNames;
+        request.selectedBrands      = selectedBrands != null ? selectedBrands : new List<String>();
+        request.selectedRecordTypes = selectedRecordTypes;
+        if (excludedFields        != null) request.excludedFieldKeys.addAll(excludedFields);
+        if (disabledHistoryFields != null) request.disabledHistoryFieldKeys.addAll(disabledHistoryFields);
+        request.brandFilterLabel    = labelFor(selectedBrands);
+        request.objectsLabel        = String.join(objectApiNames, ', ');
+        request.nothingToDoMessage  = 'No active field configurations found for selected scope.';
+        return launch(request);
+    }
+
+    public static Id launchByIds(
+        TEKCO_AnonymizationByIdScopeService.Scope scope,
+        List<String> excludedFields,
+        List<String> noHistoryFields
+    ) {
+        Map<String, List<Id>> allIdsByObject = scope.allIdsByObject();
+        if (allIdsByObject.isEmpty()) {
+            throw TEKCO_AnonymizationGuard.rejection(
+                'No active anonymization configurations found for the provided records.'
+            );
+        }
+        Integer resolvedCount = scope.totalRecords();
+        TEKCO_AnonymizationGuard.assertByIdSize(resolvedCount);
+
+        LaunchRequest request = new LaunchRequest();
+        request.byId              = true;
+        request.objectApiNames    = new List<String>(allIdsByObject.keySet());
+        request.recordIdsByObject = allIdsByObject;
+        if (excludedFields  != null) request.excludedFieldKeys.addAll(excludedFields);
+        if (noHistoryFields != null) request.disabledHistoryFieldKeys.addAll(noHistoryFields);
+        request.brandFilterLabel   = TEKCO_AnonymizationAuditService.byIdFilterLabel(resolvedCount);
+        request.objectsLabel       = String.join(request.objectApiNames, ', ');
+        request.nothingToDoMessage = 'No active field configurations found for the provided records.';
+        return launch(request);
+    }
+
     public static Id launch(LaunchRequest request) {
+        TEKCO_AnonymizationGuard.assertIsSandbox();
         TEKCO_AnonymizationGuard.assertNoRunInProgress();
 
         List<TEKCO_AnonymizationFieldConfig__mdt> scopedConfigs = loadScopedConfigs(request);
 
-        Map<String, List<TEKCO_AnonymizationFieldConfig__mdt>> configsByObject =
-            new Map<String, List<TEKCO_AnonymizationFieldConfig__mdt>>();
+        List<TEKCO_AnonymizationFieldConfig__mdt> retained =
+            new List<TEKCO_AnonymizationFieldConfig__mdt>();
         List<TEKCO_AnonymizationFieldConfig__mdt> contentDocConfigs =
             new List<TEKCO_AnonymizationFieldConfig__mdt>();
         List<TEKCO_AnonymizationFieldConfig__mdt> historyConfigs =
             new List<TEKCO_AnonymizationFieldConfig__mdt>();
-        Map<String, List<TEKCO_AnonymizationFieldConfig__mdt>> retainedByObject =
-            new Map<String, List<TEKCO_AnonymizationFieldConfig__mdt>>();
 
-        for (TEKCO_AnonymizationFieldConfig__mdt config : scopedConfigs) {
-            String objectApiName = config.TEKCO_ObjectApiName__c;
-            String fieldKey      = TEKCO_AnonymizationConfigSelector.configKey(config);
-
-            if (request.excludedFieldKeys.contains(fieldKey)) continue;
-
-            if (!request.byId) {
-                if (!retainedByObject.containsKey(objectApiName)) {
-                    retainedByObject.put(
-                        objectApiName, new List<TEKCO_AnonymizationFieldConfig__mdt>()
-                    );
-                }
-                retainedByObject.get(objectApiName).add(config);
-            }
-
-            if (config.TEKCO_PatternType__c == TEKCO_AnonymizationPatternService.PATTERN_DELETE_CONTENT_DOCUMENT) {
+        List<TEKCO_AnonymizationFieldConfig__mdt> fieldConfigs = new List<TEKCO_AnonymizationFieldConfig__mdt>();
+        for (TEKCO_AnonymizationFieldConfig__mdt config
+                : TEKCO_AnonymizationConfigSelector.withoutExcluded(scopedConfigs, request.excludedFieldKeys)) {
+            if (!request.byId) retained.add(config);
+            if (TEKCO_AnonymizationPatternService.isContentDocPattern(config.TEKCO_PatternType__c)) {
                 contentDocConfigs.add(config);
                 continue;
             }
-
-            if (!configsByObject.containsKey(objectApiName)) {
-                configsByObject.put(objectApiName, new List<TEKCO_AnonymizationFieldConfig__mdt>());
-            }
-            configsByObject.get(objectApiName).add(config);
-
+            fieldConfigs.add(config);
             if (config.TEKCO_DeleteHistory__c
-                    && !request.disabledHistoryFieldKeys.contains(fieldKey)) {
+                    && !request.disabledHistoryFieldKeys.contains(TEKCO_AnonymizationConfigSelector.configKey(config))) {
                 historyConfigs.add(config);
             }
         }
+        Map<String, List<TEKCO_AnonymizationFieldConfig__mdt>> configsByObject =
+            TEKCO_AnonymizationConfigSelector.byObject(fieldConfigs);
+        Map<String, List<TEKCO_AnonymizationFieldConfig__mdt>> retainedByObject =
+            TEKCO_AnonymizationConfigSelector.byObject(retained);
 
         Map<String, String> additionalFiltersByObject = new Map<String, String>();
         List<TEKCO_AnonymizationFieldConfig__mdt> retainedFilterConfigs =
             new List<TEKCO_AnonymizationFieldConfig__mdt>();
         for (String objectApiName : retainedByObject.keySet()) {
-            List<TEKCO_AnonymizationFieldConfig__mdt> retained =
+            List<TEKCO_AnonymizationFieldConfig__mdt> objectRetained =
                 retainedByObject.get(objectApiName);
             String combined =
-                TEKCO_AnonymizationScopeQueryBuilder.combineAdditionalFilters(retained);
+                TEKCO_AnonymizationScopeQueryBuilder.combineAdditionalFilters(objectRetained);
             if (combined != null) {
                 additionalFiltersByObject.put(objectApiName, combined);
-                retainedFilterConfigs.addAll(retained);
+                retainedFilterConfigs.addAll(objectRetained);
             }
         }
 
@@ -92,45 +132,37 @@ public with sharing class TEKCO_AnonymizationLaunchService {
         }
 
         Map<String, List<String>> historyDevNamesByObject = new Map<String, List<String>>();
-        for (TEKCO_AnonymizationFieldConfig__mdt historyConfig : historyConfigs) {
-            String objectApiName = historyConfig.TEKCO_ObjectApiName__c;
-            if (!historyDevNamesByObject.containsKey(objectApiName)) {
-                historyDevNamesByObject.put(objectApiName, new List<String>());
-            }
-            historyDevNamesByObject.get(objectApiName).add(historyConfig.DeveloperName);
+        Map<String, List<TEKCO_AnonymizationFieldConfig__mdt>> historyByObject =
+            TEKCO_AnonymizationConfigSelector.byObject(historyConfigs);
+        for (String objectApiName : historyByObject.keySet()) {
+            historyDevNamesByObject.put(
+                objectApiName, TEKCO_AnonymizationConfigSelector.toDevNames(historyByObject.get(objectApiName))
+            );
         }
 
         if (fieldObjects.isEmpty() && contentDocConfigs.isEmpty()) {
             throw TEKCO_AnonymizationGuard.rejection(request.nothingToDoMessage);
         }
 
-        TEKCO_AnonymizationGuard.recoverAbandonedRuns();
+        TEKCO_AnonymizationChainRunner.recoverAbandonedRuns();
         TEKCO_AnonymizationBypassService.BypassSnapshot bypassSnapshot =
             TEKCO_AnonymizationBypassService.activate();
 
         try {
-            TEKCO_AnonymizationAuditLog__c auditLog = new TEKCO_AnonymizationAuditLog__c(
-                TEKCO_TriggeredBy__c   = UserInfo.getUserId(),
-                TEKCO_BrandFilter__c   = request.brandFilterLabel,
-                TEKCO_ObjectApiName__c = request.objectsLabel,
-                TEKCO_Status__c        = TEKCO_AnonymizationAuditService.STATUS_RUNNING,
-                TEKCO_RunMode__c       = request.byId
-                    ? TEKCO_AnonymizationAuditService.RUN_MODE_BY_ID
-                    : TEKCO_AnonymizationAuditService.RUN_MODE_BY_CRITERIA,
-                TEKCO_BypassSnapshot__c = JSON.serialize(bypassSnapshot),
-                TEKCO_StartTime__c     = Datetime.now()
+            Id auditLogId = TEKCO_AnonymizationAuditService.open(
+                request.byId, request.brandFilterLabel, request.objectsLabel,
+                TEKCO_AnonymizationBypassService.serialize(bypassSnapshot)
             );
-            insert auditLog;
 
             TEKCO_AnonymizationRunContext ctx = buildContext(
-                request, auditLog.Id, bypassSnapshot, scopedConfigs,
+                request, auditLogId, bypassSnapshot, scopedConfigs,
                 configDevNamesByObject, historyDevNamesByObject, additionalFiltersByObject,
                 retainedFilterConfigs
             );
             planSteps(ctx, fieldObjects, contentDocConfigs, historyDevNamesByObject);
 
             TEKCO_AnonymizationChainRunner.startNext(ctx);
-            return auditLog.Id;
+            return auditLogId;
         } catch (Exception e) {
             TEKCO_AnonymizationBypassService.restoreQuietly(bypassSnapshot);
             throw e;
@@ -140,17 +172,11 @@ public with sharing class TEKCO_AnonymizationLaunchService {
     private static List<TEKCO_AnonymizationFieldConfig__mdt> loadScopedConfigs(
         LaunchRequest request
     ) {
-        List<String> objectApiNames = request.objectApiNames;
-        List<TEKCO_AnonymizationFieldConfig__mdt> configs = [
-            SELECT DeveloperName, MasterLabel, TEKCO_ObjectApiName__c, TEKCO_FieldApiName__c,
-                   TEKCO_PatternType__c, TEKCO_IsActive__c, TEKCO_RecordTypeDeveloperName__c,
-                   TEKCO_DeleteHistory__c, TEKCO_AdditionalFilter__c
-            FROM TEKCO_AnonymizationFieldConfig__mdt
-            WHERE TEKCO_IsActive__c = true AND TEKCO_ObjectApiName__c IN :objectApiNames
-        ];
-
-        return TEKCO_AnonymizationConfigSelector.filterByRecordTypes(
-            configs, request.selectedRecordTypes
+        if (request.objectApiNames == null || request.objectApiNames.isEmpty()) {
+            return new List<TEKCO_AnonymizationFieldConfig__mdt>();
+        }
+        return TEKCO_AnonymizationConfigSelector.scopedConfigs(
+            request.objectApiNames, request.selectedRecordTypes, null
         );
     }
 
@@ -169,9 +195,7 @@ public with sharing class TEKCO_AnonymizationLaunchService {
         ctx.byId                          = request.byId;
         ctx.bypassSnapshot                = bypassSnapshot;
         ctx.selectedBrands                = request.selectedBrands;
-        ctx.selectedRecordTypes           = request.selectedRecordTypes != null
-            ? request.selectedRecordTypes
-            : new List<String>();
+        ctx.selectedRecordTypes           = request.selectedRecordTypes;
         ctx.recordIdsByObject             = request.recordIdsByObject;
         ctx.configDevNamesByObject        = configDevNamesByObject;
         ctx.historyConfigDevNamesByObject = historyDevNamesByObject;

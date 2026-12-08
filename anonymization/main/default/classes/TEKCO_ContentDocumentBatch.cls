@@ -21,13 +21,13 @@ public without sharing class TEKCO_ContentDocumentBatch implements Database.Batc
     }
 
     public Database.QueryLocator start(Database.BatchableContext bc) {
-        if (!TEKCO_AnonymizationGuard.assertSandboxOrClose(ctx.auditLogId, ctx.bypassSnapshot)) {
+        if (!TEKCO_AnonymizationChainRunner.assertSandboxOrClose(ctx.auditLogId, ctx.bypassSnapshot)) {
             aborted = true;
             return Database.getQueryLocator(TEKCO_AnonymizationScopeQueryBuilder.EMPTY_LOCATOR_QUERY);
         }
 
         TEKCO_AnonymizationFieldConfig__mdt config =
-            TEKCO_AnonymizationChainRunner.configByDevName(configDevName);
+            TEKCO_AnonymizationConfigSelector.configByDevName(configDevName);
         if (config == null || String.isBlank(config.TEKCO_ObjectApiName__c)) {
             errors.add('ContentDocument config not found, skipped: ' + configDevName);
             return Database.getQueryLocator(TEKCO_AnonymizationScopeQueryBuilder.EMPTY_LOCATOR_QUERY);
@@ -35,7 +35,7 @@ public without sharing class TEKCO_ContentDocumentBatch implements Database.Batc
 
         String objectApiName = config.TEKCO_ObjectApiName__c;
         if (!TEKCO_AnonymizationOrgConfigService.hasObject(objectApiName)) {
-            errors.add('Object not found in org, skipped: ' + objectApiName);
+            errors.add(TEKCO_AnonymizationRunContext.OBJECT_NOT_FOUND + objectApiName);
             return Database.getQueryLocator(TEKCO_AnonymizationScopeQueryBuilder.EMPTY_LOCATOR_QUERY);
         }
 
@@ -49,14 +49,14 @@ public without sharing class TEKCO_ContentDocumentBatch implements Database.Batc
                 : TEKCO_AnonymizationScopeQueryBuilder.buildContentDocScopeQuery(
                       objectApiName,
                       ctx.selectedBrands,
-                      TEKCO_AnonymizationConfigSelector.recordTypesOf(config),
                       ctx.recordTypeSelection(),
+                      new List<TEKCO_AnonymizationFieldConfig__mdt>{ config },
                       ctx.additionalFilterFor(objectApiName)
                   );
 
             return Database.getQueryLocator(soqlQuery);
         } catch (Exception e) {
-            errors.add('Failed to build query for ' + objectApiName + ': ' + e.getMessage());
+            errors.add(TEKCO_AnonymizationRunContext.QUERY_FAILED + objectApiName + ': ' + e.getMessage());
             return Database.getQueryLocator(TEKCO_AnonymizationScopeQueryBuilder.EMPTY_LOCATOR_QUERY);
         }
     }
@@ -65,7 +65,7 @@ public without sharing class TEKCO_ContentDocumentBatch implements Database.Batc
         Set<Id> parentIds = new Set<Id>();
         for (SObject record : scope) parentIds.add(record.Id);
 
-        TEKCO_ContentDocumentDeleteService.DeleteOutcome outcome =
+        TEKCO_AnonymizationRunContext.DeleteOutcome outcome =
             TEKCO_ContentDocumentDeleteService.deleteForParentIds(parentIds);
 
         recordsDeleted += outcome.recordsDeleted;
@@ -76,12 +76,9 @@ public without sharing class TEKCO_ContentDocumentBatch implements Database.Batc
     public void finish(Database.BatchableContext bc) {
         if (aborted) return;
 
-        ctx.addErrors(errors);
         ctx.addDocumentsDeleted(recordsDeleted);
-        ctx.addFailed(recordsFailed);
-        TEKCO_AnonymizationChainRunner.recordChunkFailures(
-            bc.getJobId(), 'ContentDocument (' + configDevName + ')', ctx
+        TEKCO_AnonymizationChainRunner.endStep(
+            bc.getJobId(), 'ContentDocument (' + configDevName + ')', ctx, errors, recordsFailed
         );
-        TEKCO_AnonymizationChainRunner.startNext(ctx);
     }
 }

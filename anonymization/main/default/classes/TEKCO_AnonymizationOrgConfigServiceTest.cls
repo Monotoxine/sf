@@ -137,48 +137,6 @@ private class TEKCO_AnonymizationOrgConfigServiceTest {
     }
 
     @isTest
-    static void buildBrandCondition_nullForEmptyBrandSelection() {
-        TEKCO_AnonymizationOrgConfigService.setConfigForTest(tekcoModeConfig());
-        System.assertEquals(null,
-            TEKCO_AnonymizationOrgConfigService.buildBrandCondition('Account', null));
-        System.assertEquals(null,
-            TEKCO_AnonymizationOrgConfigService.buildBrandCondition('Account', new List<String>()));
-    }
-
-    @isTest
-    static void buildBrandCondition_brandObjectMode_probesFieldWithCForm() {
-        TEKCO_AnonymizationOrgConfigService.OrgConfig cfg = tekcoModeConfig();
-        cfg.brandObjectApiName       = 'ALH_Brand__c';
-        cfg.brandCodeField           = 'Name';
-        cfg.brandLookupFieldOnRecord = 'No_Such_Lookup__r';
-        TEKCO_AnonymizationOrgConfigService.setConfigForTest(cfg);
-
-        System.assertEquals(null,
-            TEKCO_AnonymizationOrgConfigService.buildBrandCondition('Account', new List<String>{ 'B1' }),
-            'A lookup absent from the object must yield no condition, not a broken query');
-    }
-
-    @isTest
-    static void buildBrandCondition_picklistMode_usesFieldWhenPresent() {
-        TEKCO_AnonymizationOrgConfigService.setConfigForTest(tekcoModeConfig());
-
-        String condition = TEKCO_AnonymizationOrgConfigService.buildBrandCondition(
-            'Account', new List<String>{ 'B1' }
-        );
-
-        Boolean hasBrandField =
-            TEKCO_AnonymizationOrgConfigService.hasField('Account', 'TEKCO_Brand__c');
-        Boolean hasCountryField =
-            TEKCO_AnonymizationOrgConfigService.hasField('Account', 'TEKCO_Country__c');
-        if (hasBrandField) {
-            System.assertEquals('TEKCO_Brand__c IN (\'B1\')', condition);
-        } else if (!hasCountryField) {
-            System.assertEquals(null, condition,
-                'No brand nor country field on Account in this org → no condition');
-        }
-    }
-
-    @isTest
     static void brandOf_readsThePicklistOrFallsBackToNoBrand() {
         TEKCO_AnonymizationOrgConfigService.setConfigForTest(tekcoModeConfig());
 
@@ -214,8 +172,6 @@ private class TEKCO_AnonymizationOrgConfigServiceTest {
 
         System.assertEquals(null, TEKCO_AnonymizationOrgConfigService.brandFieldPath('Account'),
             'A text field named like the lookup must not become a relationship path');
-        System.assertEquals(null,
-            TEKCO_AnonymizationOrgConfigService.buildBrandCondition('Account', new List<String>{ 'B1' }));
         System.assertEquals(TEKCO_AnonymizationOrgConfigService.NO_BRAND,
             TEKCO_AnonymizationOrgConfigService.brandOf(new Account(Name = 'B1')));
 
@@ -240,26 +196,6 @@ private class TEKCO_AnonymizationOrgConfigServiceTest {
         System.assert(!TEKCO_AnonymizationOrgConfigService.leadsTo('Contact', 'AccountId', 'Case'),
             'A lookup to another object is not a path to the target');
         System.assert(!TEKCO_AnonymizationOrgConfigService.leadsTo('Contact', 'No_Such__c', 'Account'));
-    }
-
-    @isTest
-    static void buildBrandCondition_nullWhenObjectCarriesNoBrandField() {
-        TEKCO_AnonymizationOrgConfigService.setConfigForTest(tekcoModeConfig());
-
-        System.assertEquals(null,
-            TEKCO_AnonymizationOrgConfigService.buildBrandCondition(
-                'AsyncApexJob', new List<String>{ 'B1' }
-            ),
-            'An object with neither TEKCO_Brand__c nor TEKCO_Country__c must yield no condition');
-    }
-
-    @isTest
-    static void toInClause_escapesQuotes() {
-        System.assertEquals(
-            '\'B1\', \'O\\\'Brien\'',
-            TEKCO_AnonymizationOrgConfigService.toInClause(new List<String>{ 'B1', 'O\'Brien' }),
-            'Values must be quoted, escaped and comma-joined'
-        );
     }
 
     @isTest
@@ -312,26 +248,56 @@ private class TEKCO_AnonymizationOrgConfigServiceTest {
     }
 
     @isTest
-    static void valueCondition_brandWithNoCountry_selectsNothing() {
-        System.assertEquals(TEKCO_AnonymizationOrgConfigService.NO_RECORD_CONDITION,
-            TEKCO_AnonymizationOrgConfigService.valueCondition('TEKCO_Country__c', 'TEKCO_Country__c', new List<String>(), false),
-            'A brand with no country must not drop the brand filter');
-        System.assertEquals('TEKCO_Country__c IN (\'FR\')',
-            TEKCO_AnonymizationOrgConfigService.valueCondition('TEKCO_Country__c', 'TEKCO_Country__c', new List<String>{ 'FR' }, false));
-    }
-
-    @isTest
-    static void valueCondition_noBrand_selectsTheBlankValues() {
-        System.assertEquals('TEKCO_Brand__c = null',
-            TEKCO_AnonymizationOrgConfigService.valueCondition('TEKCO_Brand__c', 'TEKCO_Brand__c', new List<String>(), true));
-        System.assertEquals('(TEKCO_Brand__c IN (\'B1\') OR TEKCO_Brand__c = null)',
-            TEKCO_AnonymizationOrgConfigService.valueCondition('TEKCO_Brand__c', 'TEKCO_Brand__c', new List<String>{ 'B1' }, true));
-    }
-
-    @isTest
     static void realBrands_dropsTheNoBrandOption() {
         System.assertEquals(new List<String>{ 'B1' }, TEKCO_AnonymizationOrgConfigService.realBrands(
             new List<String>{ TEKCO_AnonymizationOrgConfigService.NO_BRAND, 'B1' }
         ));
+    }
+    @isTest
+    static void hasField_returnsTrueForExistingField() {
+        Boolean result = TEKCO_AnonymizationOrgConfigService.hasField('Account', 'Name');
+        System.assertEquals(true, result);
+    }
+
+    @isTest
+    static void hasField_returnsFalseForMissingField() {
+        Boolean result = TEKCO_AnonymizationOrgConfigService.hasField('Account', 'NonExistentField__xyz');
+        System.assertEquals(false, result);
+    }
+
+    @isTest
+    static void hasField_returnsFalseForMissingObject() {
+        Boolean result = TEKCO_AnonymizationOrgConfigService.hasField('NonExistentObject__xyz', 'Name');
+        System.assertEquals(false, result);
+    }
+
+    @isTest
+    static void hasField_returnsFalseForBlanks() {
+        System.assertEquals(false, TEKCO_AnonymizationOrgConfigService.hasField('', 'Name'));
+        System.assertEquals(false, TEKCO_AnonymizationOrgConfigService.hasField('Account', ''));
+        System.assertEquals(false, TEKCO_AnonymizationOrgConfigService.hasField(null, null));
+    }
+
+
+    @isTest
+    static void recordTypeDevNamesById_matchesTheDescribe() {
+        Map<Id, String> byId = TEKCO_AnonymizationOrgConfigService.recordTypeDevNamesById('Account');
+        for (Schema.RecordTypeInfo info : Account.SObjectType.getDescribe().getRecordTypeInfos()) {
+            System.assertEquals(info.getDeveloperName(), byId.get(info.getRecordTypeId()));
+        }
+        System.assertEquals(0, TEKCO_AnonymizationOrgConfigService.recordTypeDevNamesById(UNKNOWN_OBJECT).size());
+        System.assertEquals(new Set<String>(byId.values()),
+            TEKCO_AnonymizationOrgConfigService.recordTypeDevNames('Account'));
+    }
+
+    @isTest
+    static void brandOptions_startsWithNoBrand() {
+        TEKCO_AnonymizationOrgConfigService.setConfigForTest(tekcoModeConfig());
+        if (!TEKCO_AnonymizationOrgConfigService.hasField('Account', TEKCO_AnonymizationOrgConfigService.BRAND_FIELD)) return;
+
+        List<Map<String, String>> options = TEKCO_AnonymizationOrgConfigService.brandOptions();
+
+        System.assertEquals(TEKCO_AnonymizationOrgConfigService.NO_BRAND, options[0].get('value'));
+        System.assert(options.size() > 1, 'The picklist values follow');
     }
 }

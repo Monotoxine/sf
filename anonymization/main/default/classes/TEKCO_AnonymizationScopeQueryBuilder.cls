@@ -1,8 +1,13 @@
 public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
 
+    @TestVisible
+    private static final String NO_RECORD_CONDITION = 'Id = null';
+    public static final String EMPTY_LOCATOR_QUERY = 'SELECT Id FROM User WHERE Id = null';
+
+    private static final String CUSTOM_OBJECT_SUFFIX = '__c';
+
     public class FieldSelection {
         public Set<String>  fields               = new Set<String>{ 'Id' };
-        public List<String> validConfigDevNames  = new List<String>();
         public List<TEKCO_AnonymizationFieldConfig__mdt> validConfigs =
             new List<TEKCO_AnonymizationFieldConfig__mdt>();
         public Boolean      needsRecordTypeId    = false;
@@ -18,7 +23,7 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
         Map<String, Schema.SObjectField> objectFieldMap =
             TEKCO_AnonymizationOrgConfigService.getFieldMap(objectApiName);
         if (objectFieldMap == null) {
-            selection.errors.add('Object not found in org, skipped: ' + objectApiName);
+            selection.errors.add(TEKCO_AnonymizationRunContext.OBJECT_NOT_FOUND + objectApiName);
             return selection;
         }
         if (configs == null) return selection;
@@ -27,7 +32,7 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
             String patternType  = fc.TEKCO_PatternType__c;
             String fieldApiName = fc.TEKCO_FieldApiName__c;
 
-            if (patternType == TEKCO_AnonymizationPatternService.PATTERN_DELETE_CONTENT_DOCUMENT) continue;
+            if (TEKCO_AnonymizationPatternService.isContentDocPattern(patternType)) continue;
 
             if (String.isNotBlank(fieldApiName)
                     && !objectFieldMap.containsKey(fieldApiName.toLowerCase())) {
@@ -36,18 +41,10 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
             }
 
             selection.validConfigs.add(fc);
-            if (String.isNotBlank(fc.DeveloperName)) selection.validConfigDevNames.add(fc.DeveloperName);
-            if (String.isNotBlank(fieldApiName))     selection.fields.add(fieldApiName);
+            if (String.isNotBlank(fieldApiName)) selection.fields.add(fieldApiName);
 
             if (patternType == TEKCO_AnonymizationPatternService.PATTERN_EMAIL_MESSAGE_LOREM) {
                 selection.fields.add('Status');
-            }
-
-            TEKCO_AnonymizationPattern__mdt pattern =
-                patternsByType == null ? null : patternsByType.get(patternType);
-            if (pattern != null && String.isNotBlank(pattern.TEKCO_ExternalIdField__c)
-                    && objectFieldMap.containsKey(pattern.TEKCO_ExternalIdField__c.toLowerCase())) {
-                selection.fields.add(pattern.TEKCO_ExternalIdField__c);
             }
 
             if (patternType == TEKCO_AnonymizationPatternService.PATTERN_NAME_FIRST_LETTER) {
@@ -67,16 +64,31 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
             }
         }
 
-        selection.fields.addAll(
-            TEKCO_AnonymizationOrgConfigService.getExternalIdFieldsOn(objectApiName)
-        );
+        selection.fields.addAll(externalIdFieldsFor(objectApiName, selection.validConfigs, patternsByType));
 
         if (selection.needsRecordTypeId) selection.fields.add('RecordTypeId');
 
         return selection;
     }
 
-    private static final String CUSTOM_OBJECT_SUFFIX = '__c';
+    public static Set<String> externalIdFieldsFor(
+        String objectApiName,
+        List<TEKCO_AnonymizationFieldConfig__mdt> configs,
+        Map<String, TEKCO_AnonymizationPattern__mdt> patternsByType
+    ) {
+        Set<String> fields = new Set<String>();
+        if (configs != null && patternsByType != null) {
+            for (TEKCO_AnonymizationFieldConfig__mdt fc : configs) {
+                TEKCO_AnonymizationPattern__mdt pattern = patternsByType.get(fc.TEKCO_PatternType__c);
+                if (pattern != null && String.isNotBlank(pattern.TEKCO_ExternalIdField__c)
+                        && TEKCO_AnonymizationOrgConfigService.hasField(objectApiName, pattern.TEKCO_ExternalIdField__c)) {
+                    fields.add(pattern.TEKCO_ExternalIdField__c);
+                }
+            }
+        }
+        fields.addAll(TEKCO_AnonymizationOrgConfigService.getExternalIdFieldsOn(objectApiName));
+        return fields;
+    }
 
     public static String historyObjectNameFor(String objectApiName) {
         return objectApiName.endsWith(CUSTOM_OBJECT_SUFFIX)
@@ -88,7 +100,19 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
         return objectApiName.endsWith(CUSTOM_OBJECT_SUFFIX) ? 'ParentId' : objectApiName + 'Id';
     }
 
-    public static final String EMPTY_LOCATOR_QUERY = 'SELECT Id FROM User WHERE Id = null';
+    public static List<String> criteriaConditions(
+        String objectApiName,
+        List<String> selectedBrands,
+        List<String> selectedRecordTypes,
+        List<TEKCO_AnonymizationFieldConfig__mdt> configs,
+        String additionalFilter
+    ) {
+        return new List<String>{
+            brandCondition(objectApiName, selectedBrands, configs),
+            recordTypeCondition(objectApiName, selectedRecordTypes, configs),
+            additionalFilter
+        };
+    }
 
     public static String buildFieldScopeQuery(
         String objectApiName,
@@ -98,43 +122,83 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
         List<TEKCO_AnonymizationFieldConfig__mdt> configs,
         String additionalFilter
     ) {
-        List<String> conditions = new List<String>();
-        conditions.add(brandCondition(objectApiName, selectedBrands, configs));
-        conditions.add(recordTypeCondition(objectApiName, selectedRecordTypes, configs));
-        conditions.add(additionalFilter);
+        return selectClause(fields) + ' FROM ' + objectApiName + whereClause(
+            criteriaConditions(objectApiName, selectedBrands, selectedRecordTypes, configs, additionalFilter)
+        );
+    }
 
-        return selectClause(fields) + ' FROM ' + objectApiName + whereClause(conditions);
+    public static String buildCountQuery(
+        String objectApiName,
+        List<String> selectedBrands,
+        List<String> selectedRecordTypes,
+        List<TEKCO_AnonymizationFieldConfig__mdt> configs
+    ) {
+        return 'SELECT COUNT() FROM ' + objectApiName + whereClause(criteriaConditions(
+            objectApiName, selectedBrands, selectedRecordTypes, configs, combineAdditionalFilters(configs)
+        ));
+    }
+
+    public static final String FILTERED_BY_BRAND      = 'BRAND';
+    public static final String FILTERED_BY_COUNTRY    = 'COUNTRY';
+    public static final String FILTERED_BY_CASE_BRAND = 'CASE_BRAND';
+    public static final String NOT_FILTERED           = 'NONE';
+
+    public class BrandFilter {
+        public String kind;
+        public String condition;
+
+        BrandFilter(String kind, String condition) {
+            this.kind      = kind;
+            this.condition = condition;
+        }
     }
 
     /** The brand condition of a run; an EmailMessage without one falls back on its Case. */
     public static String brandCondition(
         String objectApiName, List<String> selectedBrands, List<TEKCO_AnonymizationFieldConfig__mdt> configs
     ) {
-        if (selectedBrands == null || selectedBrands.isEmpty()) return null;
-        String condition = TEKCO_AnonymizationOrgConfigService.buildBrandCondition(
-            objectApiName, selectedBrands
-        );
-        if (condition != null) return condition;
-        if (emailMessagePatternOf(configs) != null
-                && TEKCO_AnonymizationOrgConfigService.hasField('Case', TEKCO_AnonymizationOrgConfigService.BRAND_FIELD)) {
-            String parentBrand = 'Parent.' + TEKCO_AnonymizationOrgConfigService.BRAND_FIELD;
-            return TEKCO_AnonymizationOrgConfigService.valueCondition(
-                parentBrand, parentBrand,
-                TEKCO_AnonymizationOrgConfigService.realBrands(selectedBrands),
-                selectedBrands.contains(TEKCO_AnonymizationOrgConfigService.NO_BRAND)
-            );
-        }
-        return null;
+        BrandFilter filter = brandFilter(objectApiName, selectedBrands, configs);
+        return filter == null ? null : filter.condition;
     }
 
-    public static String emailMessagePatternOf(List<TEKCO_AnonymizationFieldConfig__mdt> configs) {
-        if (configs == null) return null;
-        for (TEKCO_AnonymizationFieldConfig__mdt config : configs) {
-            if (TEKCO_AnonymizationPatternService.isEmailMessagePattern(config.TEKCO_PatternType__c)) {
-                return config.TEKCO_PatternType__c;
-            }
+    public static BrandFilter brandFilter(
+        String objectApiName, List<String> selectedBrands, List<TEKCO_AnonymizationFieldConfig__mdt> configs
+    ) {
+        if (selectedBrands == null || selectedBrands.isEmpty()) return null;
+        List<String> brands = TEKCO_AnonymizationOrgConfigService.realBrands(selectedBrands);
+        Boolean noBrand = selectedBrands.contains(TEKCO_AnonymizationOrgConfigService.NO_BRAND);
+
+        String brandPath = TEKCO_AnonymizationOrgConfigService.brandFieldPath(objectApiName);
+        if (brandPath != null) {
+            return new BrandFilter(FILTERED_BY_BRAND, brandPathCondition('', brandPath, brands, noBrand));
         }
-        return null;
+        String countryField = TEKCO_AnonymizationOrgConfigService.getConfig().recordCountryField;
+        if (String.isNotBlank(countryField) && TEKCO_AnonymizationOrgConfigService.hasField(objectApiName, countryField)) {
+            return new BrandFilter(FILTERED_BY_COUNTRY, valueCondition(
+                countryField, countryField, TEKCO_AnonymizationOrgConfigService.getCountriesForBrands(brands), noBrand
+            ));
+        }
+        String caseBrandPath = TEKCO_AnonymizationOrgConfigService.brandFieldPath('Case');
+        if (TEKCO_AnonymizationConfigSelector.emailMessagePatternOf(configs) != null && caseBrandPath != null) {
+            return new BrandFilter(FILTERED_BY_CASE_BRAND, brandPathCondition('Parent.', caseBrandPath, brands, noBrand));
+        }
+        return new BrandFilter(NOT_FILTERED, null);
+    }
+
+    private static String brandPathCondition(String prefix, String brandPath, List<String> brands, Boolean noBrand) {
+        String nullField = brandPath.contains('.')
+            ? TEKCO_AnonymizationOrgConfigService.lookupFieldOf(brandPath.substringBefore('.'))
+            : brandPath;
+        return valueCondition(prefix + brandPath, prefix + nullField, brands, noBrand);
+    }
+
+    @TestVisible
+    private static String valueCondition(String field, String nullField, List<String> values, Boolean noValue) {
+        List<String> terms = new List<String>();
+        if (values != null && !values.isEmpty()) terms.add(field + ' IN (' + toInClause(values) + ')');
+        if (noValue == true) terms.add(nullField + ' = null');
+        if (terms.isEmpty()) return NO_RECORD_CONDITION;
+        return terms.size() == 1 ? terms[0] : '(' + String.join(terms, ' OR ') + ')';
     }
 
     public static String recordTypeCondition(
@@ -144,23 +208,26 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
     ) {
         if (!TEKCO_AnonymizationOrgConfigService.hasRecordTypes(objectApiName)) return null;
         if (configs == null || configs.isEmpty()) return null;
-        Set<String> declared = new Set<String>();
+        Set<String> named = new Set<String>();
         Boolean everyRuleScoped = true;
         for (TEKCO_AnonymizationFieldConfig__mdt fc : configs) {
-            Set<String> covered = TEKCO_AnonymizationConfigSelector.recordTypesOf(fc);
-            if (covered.isEmpty()) everyRuleScoped = false;
-            declared.addAll(covered);
+            Set<String> ruleRecordTypes = TEKCO_AnonymizationConfigSelector.recordTypesOf(fc);
+            if (ruleRecordTypes.isEmpty()) everyRuleScoped = false;
+            named.addAll(ruleRecordTypes);
         }
         if (selectedRecordTypes == null || selectedRecordTypes.isEmpty()) {
-            if (!everyRuleScoped) return null;
-            String declaredIn = escapedInClause(declared);
-            return declaredIn == null ? null : 'RecordType.DeveloperName IN (' + declaredIn + ')';
+            return everyRuleScoped ? recordTypeIn(named) : null;
         }
-        Set<String> kept = new Set<String>();
-        for (String rt : selectedRecordTypes) {
-            if (declared.contains(rt)) kept.add(rt);
-        }
-        String inClause = escapedInClause(kept);
+        Set<String> covered = everyRuleScoped
+            ? new Set<String>(named)
+            : TEKCO_AnonymizationOrgConfigService.recordTypeDevNames(objectApiName);
+        covered.retainAll(new Set<String>(selectedRecordTypes));
+        if (covered.isEmpty()) return everyRuleScoped ? recordTypeIn(named) : null;
+        return recordTypeIn(covered);
+    }
+
+    private static String recordTypeIn(Set<String> recordTypes) {
+        String inClause = escapedInClause(recordTypes);
         return inClause == null ? null : 'RecordType.DeveloperName IN (' + inClause + ')';
     }
 
@@ -187,47 +254,40 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
         return selectClause(fields) + ' FROM ' + objectApiName + ' WHERE Id IN :' + idBindName;
     }
 
+    public static String buildChildIdQuery(
+        String childObjectApiName, String parentLookupField, String additionalFilter,
+        String parentIdBindName, Integer maxRows
+    ) {
+        return 'SELECT Id FROM ' + childObjectApiName
+            + whereClause(new List<String>{ parentLookupField + ' IN :' + parentIdBindName, additionalFilter })
+            + (maxRows == null ? '' : ' LIMIT ' + maxRows);
+    }
+
+    public static String buildExternalIdQuery(String objectApiName, String fieldApiName, String valueBindName) {
+        return 'SELECT Id, ' + fieldApiName + ' FROM ' + objectApiName
+            + ' WHERE ' + fieldApiName + ' IN :' + valueBindName;
+    }
+
     public static String buildContentDocScopeQuery(
         String objectApiName,
         List<String> selectedBrands,
-        Set<String> recordTypeDevNames,
         List<String> selectedRecordTypes,
+        List<TEKCO_AnonymizationFieldConfig__mdt> configs,
         String additionalFilter
     ) {
-        List<String> conditions = new List<String>();
-        conditions.add(
-            TEKCO_AnonymizationOrgConfigService.buildBrandCondition(objectApiName, selectedBrands)
+        return buildFieldScopeQuery(
+            objectApiName, new Set<String>{ 'Id' }, selectedBrands, selectedRecordTypes, configs, additionalFilter
         );
-
-        Set<String> effective = recordTypeDevNames == null
-            ? new Set<String>() : new Set<String>(recordTypeDevNames);
-        if (selectedRecordTypes != null && !selectedRecordTypes.isEmpty() && !effective.isEmpty()) {
-            effective.retainAll(new Set<String>(selectedRecordTypes));
-        }
-        String recordTypeIn = escapedInClause(effective);
-        if (recordTypeIn != null) {
-            conditions.add('RecordType.DeveloperName IN (' + recordTypeIn + ')');
-        } else if (selectedRecordTypes != null && !selectedRecordTypes.isEmpty()
-                && recordTypeDevNames != null && recordTypeDevNames.isEmpty()) {
-            Set<String> onObject = recordTypesOn(objectApiName);
-            onObject.retainAll(new Set<String>(selectedRecordTypes));
-            String selectedIn = escapedInClause(onObject);
-            if (selectedIn != null) {
-                conditions.add('RecordType.DeveloperName IN (' + selectedIn + ')');
-            }
-        }
-        conditions.add(additionalFilter);
-
-        return 'SELECT Id FROM ' + objectApiName + whereClause(conditions);
     }
 
-    private static Set<String> recordTypesOn(String objectApiName) {
-        Set<String> names = new Set<String>();
-        if (!TEKCO_AnonymizationOrgConfigService.hasRecordTypes(objectApiName)) return names;
-        Schema.SObjectType sot = TEKCO_AnonymizationOrgConfigService.getSObjectType(objectApiName);
-        if (sot == null) return names;
-        names.addAll(sot.getDescribe().getRecordTypeInfosByDeveloperName().keySet());
-        return names;
+    public static String buildSampleQuery(
+        String objectApiName, Set<String> fields, List<String> conditions, Integer limitRows
+    ) {
+        return selectClause(fields) + ' FROM ' + objectApiName + whereClause(conditions) + ' LIMIT ' + limitRows;
+    }
+
+    public static String buildProbeQuery(String objectApiName, String condition, Integer limitRows) {
+        return buildSampleQuery(objectApiName, new Set<String>{ 'Id' }, new List<String>{ condition }, limitRows);
     }
 
     public static String buildHistoryScopeQuery(
@@ -243,17 +303,12 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
         String fieldInClause = escapedInClause(historyFieldNames);
         if (fieldInClause == null) return null;
 
-        List<String> parentConditions = new List<String>();
-        parentConditions.add(
-            TEKCO_AnonymizationOrgConfigService.buildBrandCondition(objectApiName, selectedBrands)
-        );
-        parentConditions.add(recordTypeCondition(objectApiName, selectedRecordTypes, configs));
-        parentConditions.add(additionalFilter);
-
         return 'SELECT Id, Field, ' + parentIdFieldName + ' FROM ' + historyObjectName
             + ' WHERE Field IN (' + fieldInClause + ')'
             + ' AND ' + parentIdFieldName
-            + ' IN (SELECT Id FROM ' + objectApiName + whereClause(parentConditions) + ')';
+            + ' IN (SELECT Id FROM ' + objectApiName + whereClause(criteriaConditions(
+                objectApiName, selectedBrands, selectedRecordTypes, configs, additionalFilter
+            )) + ')';
     }
 
     public static String buildHistoryByIdScopeQuery(
@@ -270,11 +325,20 @@ public inherited sharing class TEKCO_AnonymizationScopeQueryBuilder {
             + ' AND ' + parentIdFieldName + ' IN :' + idBindName;
     }
 
+    @TestVisible
+    private static String toInClause(List<String> values) {
+        List<String> escaped = new List<String>();
+        for (String value : values) {
+            escaped.add('\'' + String.escapeSingleQuotes(value) + '\'');
+        }
+        return String.join(escaped, ', ');
+    }
+
     private static String escapedInClause(Set<String> values) {
         if (values == null || values.isEmpty()) return null;
         List<String> sorted = new List<String>(values);
         sorted.sort();
-        return TEKCO_AnonymizationOrgConfigService.toInClause(sorted);
+        return toInClause(sorted);
     }
 
     public static String selectClause(Set<String> fields) {

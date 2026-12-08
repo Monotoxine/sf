@@ -25,7 +25,6 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
         'Morbi diam diam, vestibulum non aliquam in, dictum quis eros.';
 
     private static final Integer ADDRESS_NUMBER_MAX    = 999;
-    private static final Integer SSN_DEFAULT_LENGTH    = 15;
 
     public static final String PATTERN_NAME_FIRST_LETTER        = 'NAME_FIRST_LETTER';
     public static final String PATTERN_SSN_UNIQUE               = 'SSN_UNIQUE';
@@ -38,6 +37,16 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
     public static Boolean isEmailMessagePattern(String patternType) {
         return patternType == PATTERN_EMAIL_MESSAGE_LOREM || patternType == PATTERN_EMAIL_MESSAGE_DELETE;
     }
+
+    public static Boolean isContentDocPattern(String patternType) {
+        return patternType == PATTERN_DELETE_CONTENT_DOCUMENT;
+    }
+
+    public static Boolean isEmailPlusPattern(String patternType) {
+        return patternType != null && patternType.startsWith(EMAIL_PLUS_PREFIX);
+    }
+
+    private static final String EMAIL_PLUS_PREFIX = 'EMAIL_PLUS_';
 
     private static final System.Pattern EXTERNAL_ID_FORMAT =
         System.Pattern.compile('^[a-zA-Z0-9_\\-]+$');
@@ -96,7 +105,7 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
                 return applyEmailPlusAlias(currentValue, record, pattern, true);
             }
             when 'SSN_SEQUENTIAL' {
-                return applySsnSequential(currentValue, pattern);
+                return applySsnSequential(currentValue);
             }
             when 'SSN_UNIQUE' {
                 return applySsnUnique(currentValue, record, pattern);
@@ -198,10 +207,8 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
     }
 
     /** SSN_SEQUENTIAL: digits cycling 1–9, same length as the original value. */
-    private static String applySsnSequential(String currentValue, TEKCO_AnonymizationPattern__mdt pattern) {
-        Integer targetLength = String.isNotBlank(currentValue)
-            ? currentValue.trim().length()
-            : configuredSsnLength(pattern);
+    private static String applySsnSequential(String currentValue) {
+        Integer targetLength = currentValue.trim().length();
         String cached = ssnSequenceByLength.get(targetLength);
         if (cached != null) return cached;
 
@@ -214,7 +221,6 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
         return result;
     }
 
-    /** SSN_UNIQUE: ANON + the record's 15-character Id; the value is unchanged without an Id. */
     /**
      * SSN_UNIQUE: the record's brand's next number, zero-padded to TEKCO_SsnLength__c when it is
      * set, otherwise to the original length.
@@ -223,16 +229,10 @@ public inherited sharing class TEKCO_AnonymizationPatternService {
         String currentValue, SObject record, TEKCO_AnonymizationPattern__mdt pattern
     ) {
         Integer targetLength = pattern.TEKCO_SsnLength__c != null
-            ? configuredSsnLength(pattern)
+            ? Integer.valueOf(pattern.TEKCO_SsnLength__c)
             : currentValue.trim().length();
         Long next = nextSsnNumber(TEKCO_AnonymizationOrgConfigService.brandOf(record));
         return String.valueOf(next).leftPad(targetLength, '0');
-    }
-
-    private static Integer configuredSsnLength(TEKCO_AnonymizationPattern__mdt pattern) {
-        return pattern.TEKCO_SsnLength__c != null
-            ? Integer.valueOf(pattern.TEKCO_SsnLength__c)
-            : SSN_DEFAULT_LENGTH;
     }
 
     /** Takes a brand's next SSN_UNIQUE number; it is kept only once saveSsnSequences() runs. */

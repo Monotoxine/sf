@@ -9,7 +9,7 @@ private class TEKCO_FieldHistoryDeleteServiceTest {
         insert accounts;
 
         Test.startTest();
-        TEKCO_FieldHistoryDeleteService.DeleteOutcome outcome =
+        TEKCO_AnonymizationRunContext.DeleteOutcome outcome =
             TEKCO_FieldHistoryDeleteService.deleteHistoryRecords(accounts);
         Test.stopTest();
 
@@ -27,7 +27,7 @@ private class TEKCO_FieldHistoryDeleteServiceTest {
         delete accounts;
 
         Test.startTest();
-        TEKCO_FieldHistoryDeleteService.DeleteOutcome outcome =
+        TEKCO_AnonymizationRunContext.DeleteOutcome outcome =
             TEKCO_FieldHistoryDeleteService.deleteHistoryRecords(accounts);
         Test.stopTest();
 
@@ -42,7 +42,7 @@ private class TEKCO_FieldHistoryDeleteServiceTest {
     @isTest
     static void deleteHistoryRecords_emptyScope_returnsZeroes() {
         Test.startTest();
-        TEKCO_FieldHistoryDeleteService.DeleteOutcome outcome =
+        TEKCO_AnonymizationRunContext.DeleteOutcome outcome =
             TEKCO_FieldHistoryDeleteService.deleteHistoryRecords(new List<SObject>());
         Test.stopTest();
 
@@ -54,7 +54,7 @@ private class TEKCO_FieldHistoryDeleteServiceTest {
     @isTest
     static void deleteHistoryRecords_nullScope_returnsZeroes() {
         Test.startTest();
-        TEKCO_FieldHistoryDeleteService.DeleteOutcome outcome =
+        TEKCO_AnonymizationRunContext.DeleteOutcome outcome =
             TEKCO_FieldHistoryDeleteService.deleteHistoryRecords(null);
         Test.stopTest();
 

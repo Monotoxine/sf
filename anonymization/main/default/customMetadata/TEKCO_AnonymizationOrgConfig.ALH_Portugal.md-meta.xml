@@ -19,6 +19,10 @@
         <value xsi:type="xsd:string">ALH_Brand__c</value>
     </values>
     <values>
+        <field>TEKCO_RecordCountryField__c</field>
+        <value xsi:type="xsd:string">ALH_Country__c</value>
+    </values>
+    <values>
         <field>TEKCO_ExternalIdFields__c</field>
         <value xsi:type="xsd:string">ALH_ExternalSystemID__c</value>
     </values>

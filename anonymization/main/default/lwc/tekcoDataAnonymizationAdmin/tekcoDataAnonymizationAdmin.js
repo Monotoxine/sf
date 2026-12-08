@@ -21,6 +21,7 @@ import getDirectObjects              from '@salesforce/apex/TEKCO_AnonymizationB
 import previewSampleByIds           from '@salesforce/apex/TEKCO_AnonymizationByIdController.previewSampleByIds';
 
 const AUDIT_POLL_INTERVAL_MS = 5000;
+const PREVIEW_CALL_SPACING_MS = 50;
 
 function extractErrorMessage(err) {
     if (!err) return 'Unknown error';
@@ -44,8 +45,87 @@ function buildDeleteStatsLine(docs, hist) {
 }
 
 function recordTypesOf(cfg) {
-    if (!cfg || !cfg.recordTypeDeveloperName) return [];
-    return cfg.recordTypeDeveloperName.split(',').map(v => v.trim()).filter(v => v.length > 0);
+    return (cfg && cfg.recordTypes) || [];
+}
+
+function mapAuditLog(log) {
+    return {
+        ...log,
+        statusClass:    computeStatusBadgeClass(log.TEKCO_Status__c),
+        startFormatted: log.TEKCO_StartTime__c ? new Date(log.TEKCO_StartTime__c).toLocaleString() : '—',
+        statsLine1:     `${log.TEKCO_RecordsProcessed__c ?? 0} processed`,
+        statsLine2:     buildDeleteStatsLine(log.TEKCO_DocumentsDeleted__c ?? 0, log.TEKCO_HistoryRecordsDeleted__c ?? 0)
+    };
+}
+
+function computeStatusBadgeClass(status) {
+    const map = { 'Success': 'badge badge-success', 'Running': 'badge badge-running', 'Partial': 'badge badge-partial', 'Failed': 'badge badge-failed', 'Refused': 'badge badge-failed', 'Aborted': 'badge badge-failed' };
+    return map[status] || 'badge';
+}
+
+function filterFieldConfigs(configs, filterText, filterRecordType, selectedRecordTypes) {
+    let result = configs || [];
+    if (selectedRecordTypes && selectedRecordTypes.length > 0) {
+        const selectedSet = new Set(selectedRecordTypes);
+        result = result.filter(c => {
+            const covered = recordTypesOf(c);
+            return covered.length === 0 || covered.some(rt => selectedSet.has(rt));
+        });
+    }
+    if (filterText) {
+        const q = filterText.toLowerCase();
+        result = result.filter(c => c.fieldApiName.toLowerCase().includes(q));
+    }
+    if (filterRecordType && filterRecordType !== '_all_') {
+        const isBlank = filterRecordType === '_blank_';
+        result = result.filter(c => isBlank
+            ? recordTypesOf(c).length === 0
+            : recordTypesOf(c).includes(filterRecordType));
+    }
+    return result;
+}
+
+function recordTypeFilterOptions(configs) {
+    const seen = new Set();
+    const options = [{ label: 'All Record Types', value: '_all_' }];
+    (configs || []).forEach(c => {
+        const covered = [...recordTypesOf(c)];
+        if (covered.length === 0) covered.push('');
+        covered.forEach(rt => {
+            if (seen.has(rt)) return;
+            seen.add(rt);
+            options.push({ label: rt || '(none)', value: rt || '_blank_' });
+        });
+    });
+    return options;
+}
+
+function groupByObject(configs) {
+    const groupMap = {};
+    configs.forEach(cfg => {
+        if (!groupMap[cfg.objectApiName]) {
+            groupMap[cfg.objectApiName] = { objectApiName: cfg.objectApiName, fields: [] };
+        }
+        groupMap[cfg.objectApiName].fields.push(cfg);
+    });
+    return Object.values(groupMap);
+}
+
+function setOnVisible(configs, visibleConfigs, changes, onlyConfiguredHistory) {
+    const visible = new Set(visibleConfigs.map(c => c.configKey));
+    return configs.map(cfg => visible.has(cfg.configKey) && (!onlyConfiguredHistory || cfg.originalDeleteHistory)
+        ? { ...cfg, ...changes } : cfg);
+}
+
+function setOne(configs, configKey, changes) {
+    return configs.map(cfg => cfg.configKey === configKey ? { ...cfg, ...changes } : cfg);
+}
+
+function exclusionsOf(configs) {
+    return {
+        excluded:  configs.filter(c => !c.enabled).map(c => c.configKey),
+        noHistory: configs.filter(c => c.enabled && c.originalDeleteHistory && !c.deleteHistory && !c.isContentDoc).map(c => c.configKey)
+    };
 }
 
 const SAMPLE_SIZE = 1;
@@ -64,12 +144,10 @@ function rememberChoices(configs, untickedKeys, historyOffKeys) {
 function mapFieldConfig(cfg, untickedKeys, historyOffKeys) {
     return {
         ...cfg,
-        configKey:             cfg.developerName,
         recordTypeLabel:       recordTypesOf(cfg).join(', '),
-        enabled:               !untickedKeys.has(cfg.developerName),
-        deleteHistory:         cfg.deleteHistory === true && !historyOffKeys.has(cfg.developerName),
-        originalDeleteHistory: cfg.deleteHistory === true,
-        isContentDoc:          cfg.patternType === 'DELETE_CONTENT_DOCUMENT'
+        enabled:               !untickedKeys.has(cfg.configKey),
+        deleteHistory:         cfg.deleteHistory === true && !historyOffKeys.has(cfg.configKey),
+        originalDeleteHistory: cfg.deleteHistory === true
     };
 }
 
@@ -122,7 +200,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     @track isRunning        = false;
     @track errorMessage     = '';
     @track previewNote      = null;
-    @track brandScopeNote   = null;
+    @track brandScopeNotes  = [];
 
     @track showConfirmPanel    = false;
     @track confirmSummaryLines = [];
@@ -133,7 +211,8 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     _historyOffKeys               = new Set();
     _byIdUntickedKeys             = new Set();
     _byIdHistoryOffKeys           = new Set();
-    _auditTimer   = null;
+    _timers       = {};
+    _previewRun   = 0;
 
     @track configFindings   = [];
     @track configChecked    = false;
@@ -164,8 +243,6 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     @track byIdAuditLogs             = [];
     @track byIdErrorMessage          = '';
 
-    _byIdAuditTimer = null;
-
     @track byIdSampleObjectOptions = [];
     @track byIdSampleObject        = '';
     @track byIdSampleRows          = [];
@@ -183,8 +260,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     }
 
     disconnectedCallback() {
-        this.stopAuditPoll();
-        this.stopByIdAuditPoll();
+        Object.keys(this._timers).forEach(name => this.stopPoll(name));
     }
 
     loadBrands() {
@@ -221,65 +297,93 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     }
 
     loadPreview() {
-        this.isLoadingPreview = true;
-        this.previewByObject  = [];
-        this.brandScopeNote   = null;
-        this.previewNote = this.selectedObjects.length > 0
+        const run = ++this._previewRun;
+        const objects = this.selectedObjects.length > 0
+            ? [...this.selectedObjects]
+            : this.objectOptions.map(o => o.value);
+        const excludedFields = [...this._untickedKeys];
+        const results = [];
+        let pending = objects.length;
+
+        this.previewByObject     = [];
+        this.brandScopeNotes     = [];
+        this.sampleRows          = [];
+        this.sampleSummary       = null;
+        this.sampleWarnings      = [];
+        this.previewNote =this.selectedObjects.length > 0
             ? null
             : 'No object selected — all configured objects will be included.';
+        this.isLoadingPreview = pending > 0;
 
-        getPreviewCounts({
-            selectedBrands:      this.selectedBrands,
-            selectedObjects:     this.selectedObjects.length > 0 ? this.selectedObjects : null,
-            selectedRecordTypes: this.selectedRecordTypes.length > 0 ? this.selectedRecordTypes : null
-        })
-        .then(results => {
-            this.previewByObject = results.map(({ objectApiName, count, isContentDocOnly }) => ({
-                objectApiName,
-                isContentDocOnly,
-                countLabel: count === -1
-                    ? 'Could not count'
-                    : isContentDocOnly
-                        ? `${count} record(s) (ContentDocumentLinks to delete)`
-                        : `${count} record(s)`
-            }));
-            const unfilteredObjects = results
-                .filter(r => r.brandFilterApplied === false)
-                .map(r => r.objectApiName);
-            this.brandScopeNote = unfilteredObjects.length > 0
-                ? `Brand filter not applicable on: ${unfilteredObjects.join(', ')} — `
-                  + 'these objects carry no brand field, so every record will be processed. '
-                  + 'The counts below already reflect that.'
-                : null;
-            this.sampleObjectOptions = results
-                .filter(r => !r.isContentDocOnly && r.count > 0)
-                .map(r => ({ label: r.objectApiName, value: r.objectApiName }));
+        objects.forEach((objectApiName, index) => {
+            setTimeout(() => {
+                if (run !== this._previewRun) return;
+                getPreviewCounts({
+                    selectedBrands:      this.selectedBrands,
+                    selectedObjects:     [objectApiName],
+                    selectedRecordTypes: this.selectedRecordTypes.length > 0 ? this.selectedRecordTypes : null,
+                    excludedFields:      excludedFields.length > 0 ? excludedFields : null
+                })
+                .then(counts => counts, err => {
+                    this.errorMessage = extractErrorMessage(err);
+                    return [{ objectApiName, count: -1, isContentDocOnly: false }];
+                })
+                .then(counts => {
+                    if (run !== this._previewRun) return;
+                    results.push(...counts);
+                    pending--;
+                    this.showPreviewResults(results, objects, pending === 0);
+                });
+            }, index * PREVIEW_CALL_SPACING_MS);
+        });
+    }
+
+    showPreviewResults(results, objectOrder, done) {
+        const ordered = [...results].sort(
+            (a, b) => objectOrder.indexOf(a.objectApiName) - objectOrder.indexOf(b.objectApiName)
+        );
+        this.previewByObject = ordered.map(({ objectApiName, count, isContentDocOnly }) => ({
+            objectApiName,
+            isContentDocOnly,
+            countLabel: count === -1
+                ? 'Could not count'
+                : isContentDocOnly
+                    ? `${count} record(s) (ContentDocumentLinks to delete)`
+                    : `${count} record(s)`
+        }));
+        const objectsFilteredBy = kind => ordered.filter(r => r.brandFilter === kind).map(r => r.objectApiName);
+        const byCountry  = objectsFilteredBy('COUNTRY');
+        const unfiltered = objectsFilteredBy('NONE');
+        this.brandScopeNotes = [
+            byCountry.length > 0 && {
+                key: 'country',
+                text: `Filtered by country, not by brand: ${byCountry.join(', ')}. These objects have no brand `
+                    + 'field: their records are selected by the country of the selected brands.'
+            },
+            unfiltered.length > 0 && {
+                key: 'none',
+                text: `Brand filter not applicable on: ${unfiltered.join(', ')}. These objects have neither a `
+                    + 'brand nor a country field, so every record will be processed. The counts below already reflect that.'
+            }
+        ].filter(Boolean);
+        this.sampleObjectOptions = ordered
+            .filter(r => !r.isContentDocOnly && r.count > 0)
+            .map(r => ({ label: r.objectApiName, value: r.objectApiName }));
+        if (done) {
             this.resetSample();
             this.isLoadingPreview = false;
-        })
-        .catch(err => {
-            this.errorMessage     = extractErrorMessage(err);
-            this.isLoadingPreview = false;
-        });
+        }
     }
 
     loadAuditLogs() {
         return getAuditLogs()
-            .then(logs => {
-                this.auditLogs = logs.map(log => ({
-                    ...log,
-                    statusClass:    this.computeStatusBadgeClass(log.TEKCO_Status__c),
-                    startFormatted: log.TEKCO_StartTime__c ? new Date(log.TEKCO_StartTime__c).toLocaleString() : '—',
-                    statsLine1:     `${log.TEKCO_RecordsProcessed__c ?? 0} processed`,
-                    statsLine2:     buildDeleteStatsLine(log.TEKCO_DocumentsDeleted__c ?? 0, log.TEKCO_HistoryRecordsDeleted__c ?? 0)
-                }));
-            })
+            .then(logs => { this.auditLogs = logs.map(mapAuditLog); })
             .catch(() => {});
     }
 
     handleBrandChange(event) {
         this.selectedBrands = event.detail.value;
-        this.brandScopeNote = null;
+        this.brandScopeNotes = [];
     }
     rememberChoices() {
         rememberChoices(this.fieldConfigs, this._untickedKeys, this._historyOffKeys);
@@ -295,7 +399,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
         this.fieldConfigs    = [];
         this.previewByObject = [];
         this.previewNote     = null;
-        this.brandScopeNote  = null;
+        this.brandScopeNotes = [];
         this.loadRecordTypes(this.selectedObjects);
     }
     handleRecordTypeChange(event) {
@@ -303,11 +407,11 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
         this.selectedRecordTypes = event.detail.value;
         this.fieldConfigs        = [];
         this.previewByObject     = [];
-        this.brandScopeNote      = null;
+        this.brandScopeNotes     = [];
     }
     handleSelectAllBrands() {
         this.selectedBrands = this.brandOptions.map(o => o.value);
-        this.brandScopeNote = null;
+        this.brandScopeNotes = [];
     }
     handleSelectAllObjects()      { this.selectedObjects = this.objectOptions.map(o => o.value); this.loadRecordTypes(this.selectedObjects); }
     handleSelectAllRecordTypes()  { this.selectedRecordTypes = this.recordTypeOptions.map(o => o.value); }
@@ -374,22 +478,10 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     }
     handleFieldFilterChange(event)   { this.fieldFilterText = event.target.value; }
     handleFieldFilterRtChange(event) { this.fieldFilterRT   = event.detail.value; }
-    handleSelectAllRun() {
-        const visible = new Set(this.fieldConfigsFiltered.map(c => c.configKey));
-        this.fieldConfigs = this.fieldConfigs.map(cfg => visible.has(cfg.configKey) ? { ...cfg, enabled: true } : cfg);
-    }
-    handleDeselectAllRun() {
-        const visible = new Set(this.fieldConfigsFiltered.map(c => c.configKey));
-        this.fieldConfigs = this.fieldConfigs.map(cfg => visible.has(cfg.configKey) ? { ...cfg, enabled: false } : cfg);
-    }
-    handleSelectAllHistory() {
-        const visible = new Set(this.fieldConfigsFiltered.map(c => c.configKey));
-        this.fieldConfigs = this.fieldConfigs.map(cfg => visible.has(cfg.configKey) && cfg.originalDeleteHistory ? { ...cfg, deleteHistory: true } : cfg);
-    }
-    handleDeselectAllHistory() {
-        const visible = new Set(this.fieldConfigsFiltered.map(c => c.configKey));
-        this.fieldConfigs = this.fieldConfigs.map(cfg => visible.has(cfg.configKey) ? { ...cfg, deleteHistory: false } : cfg);
-    }
+    handleSelectAllRun()       { this.fieldConfigs = setOnVisible(this.fieldConfigs, this.fieldConfigsFiltered, { enabled: true }); }
+    handleDeselectAllRun()     { this.fieldConfigs = setOnVisible(this.fieldConfigs, this.fieldConfigsFiltered, { enabled: false }); }
+    handleSelectAllHistory()   { this.fieldConfigs = setOnVisible(this.fieldConfigs, this.fieldConfigsFiltered, { deleteHistory: true }, true); }
+    handleDeselectAllHistory() { this.fieldConfigs = setOnVisible(this.fieldConfigs, this.fieldConfigsFiltered, { deleteHistory: false }); }
     handleRefreshLogs()           { this.loadAuditLogs(); }
 
     handleRestoreBypass() {
@@ -409,17 +501,11 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     }
 
     handleFieldToggle(event) {
-        const configKey = event.target.dataset.key;
-        this.fieldConfigs = this.fieldConfigs.map(cfg =>
-            cfg.configKey === configKey ? { ...cfg, enabled: event.target.checked } : cfg
-        );
+        this.fieldConfigs = setOne(this.fieldConfigs, event.target.dataset.key, { enabled: event.target.checked });
     }
 
     handleDeleteHistoryToggle(event) {
-        const configKey = event.target.dataset.key;
-        this.fieldConfigs = this.fieldConfigs.map(cfg =>
-            cfg.configKey === configKey ? { ...cfg, deleteHistory: event.target.checked } : cfg
-        );
+        this.fieldConfigs = setOne(this.fieldConfigs, event.target.dataset.key, { deleteHistory: event.target.checked });
     }
 
     handleStart() {
@@ -456,7 +542,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
         .then(
             auditLogId => {
                 this.isRunning = false;
-                this.startAuditPoll();
+                this.startPoll('criteria', () => this.loadAuditLogs(), () => this.auditLogs);
                 this.showToast('Anonymization Started', `Audit log: ${auditLogId}`, 'success');
             },
             err => {
@@ -467,17 +553,17 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
         );
     }
 
-    startAuditPoll() {
-        this.stopAuditPoll();
-        this._auditTimer = setInterval(() => {
-            this.loadAuditLogs().then(() => {
-                if (!this.auditLogs.some(log => log.TEKCO_Status__c === 'Running')) this.stopAuditPoll();
+    startPoll(name, load, logs) {
+        this.stopPoll(name);
+        this._timers[name] = setInterval(() => {
+            load().then(() => {
+                if (!logs().some(log => log.TEKCO_Status__c === 'Running')) this.stopPoll(name);
             });
         }, AUDIT_POLL_INTERVAL_MS);
     }
 
-    stopAuditPoll() {
-        if (this._auditTimer) { clearInterval(this._auditTimer); this._auditTimer = null; }
+    stopPoll(name) {
+        if (this._timers[name]) { clearInterval(this._timers[name]); delete this._timers[name]; }
     }
 
     handleByIdResolveModeChange(event) {
@@ -621,36 +707,18 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     }
 
     handleByIdFieldToggle(event) {
-        const configKey = event.target.dataset.key;
-        this.byIdFieldConfigs = this.byIdFieldConfigs.map(cfg =>
-            cfg.configKey === configKey ? { ...cfg, enabled: event.target.checked } : cfg
-        );
+        this.byIdFieldConfigs = setOne(this.byIdFieldConfigs, event.target.dataset.key, { enabled: event.target.checked });
     }
 
     handleByIdFieldFilterChange(event)   { this.byIdFieldFilterText = event.target.value; }
     handleByIdFieldFilterRtChange(event) { this.byIdFieldFilterRT   = event.detail.value; }
-    handleByIdSelectAllFields() {
-        const visible = new Set(this.byIdFieldConfigsFiltered.map(c => c.configKey));
-        this.byIdFieldConfigs = this.byIdFieldConfigs.map(cfg => visible.has(cfg.configKey) ? { ...cfg, enabled: true } : cfg);
-    }
-    handleByIdDeselectAllFields() {
-        const visible = new Set(this.byIdFieldConfigsFiltered.map(c => c.configKey));
-        this.byIdFieldConfigs = this.byIdFieldConfigs.map(cfg => visible.has(cfg.configKey) ? { ...cfg, enabled: false } : cfg);
-    }
-    handleByIdSelectAllHistory() {
-        const visible = new Set(this.byIdFieldConfigsFiltered.map(c => c.configKey));
-        this.byIdFieldConfigs = this.byIdFieldConfigs.map(cfg => visible.has(cfg.configKey) && cfg.originalDeleteHistory ? { ...cfg, deleteHistory: true } : cfg);
-    }
-    handleByIdDeselectAllHistory() {
-        const visible = new Set(this.byIdFieldConfigsFiltered.map(c => c.configKey));
-        this.byIdFieldConfigs = this.byIdFieldConfigs.map(cfg => visible.has(cfg.configKey) ? { ...cfg, deleteHistory: false } : cfg);
-    }
+    handleByIdSelectAllFields()    { this.byIdFieldConfigs = setOnVisible(this.byIdFieldConfigs, this.byIdFieldConfigsFiltered, { enabled: true }); }
+    handleByIdDeselectAllFields()  { this.byIdFieldConfigs = setOnVisible(this.byIdFieldConfigs, this.byIdFieldConfigsFiltered, { enabled: false }); }
+    handleByIdSelectAllHistory()   { this.byIdFieldConfigs = setOnVisible(this.byIdFieldConfigs, this.byIdFieldConfigsFiltered, { deleteHistory: true }, true); }
+    handleByIdDeselectAllHistory() { this.byIdFieldConfigs = setOnVisible(this.byIdFieldConfigs, this.byIdFieldConfigsFiltered, { deleteHistory: false }); }
 
     handleByIdDeleteHistoryToggle(event) {
-        const configKey = event.target.dataset.key;
-        this.byIdFieldConfigs = this.byIdFieldConfigs.map(cfg =>
-            cfg.configKey === configKey ? { ...cfg, deleteHistory: event.target.checked } : cfg
-        );
+        this.byIdFieldConfigs = setOne(this.byIdFieldConfigs, event.target.dataset.key, { deleteHistory: event.target.checked });
     }
 
     handleByIdLaunch() {
@@ -664,8 +732,7 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
         const childSummary = (result?.childObjects?.length)
             ? result.childObjects.map(o => `${o.objectApiName} (${o.recordCount})`).join(', ') : '—';
         const brandSummary = (result?.brands?.length) ? result.brands.join(', ') : '—';
-        const excluded   = this.byIdFieldConfigs.filter(c => !c.enabled).map(c => c.configKey);
-        const noHistory  = this.byIdFieldConfigs.filter(c => c.enabled && c.originalDeleteHistory && !c.deleteHistory && !c.isContentDoc).map(c => c.configKey);
+        const { excluded, noHistory } = exclusionsOf(this.byIdFieldConfigs);
 
         this.byIdConfirmSummaryLines = [
             { key: 'total',    label: 'Total valid records', value: String(result?.totalValid ?? 0) },
@@ -685,20 +752,19 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
         this.isByIdRunning        = true;
         this.byIdErrorMessage     = '';
         const ids = this._parseByIdInput();
-        const excludedFields  = this.byIdFieldConfigs.filter(c => !c.enabled).map(c => c.configKey);
-        const noHistoryFields = this.byIdFieldConfigs.filter(c => c.enabled && c.originalDeleteHistory && !c.deleteHistory && !c.isContentDoc).map(c => c.configKey);
+        const { excluded, noHistory } = exclusionsOf(this.byIdFieldConfigs);
         startAnonymizationByIds({
             rawIds:          ids,
             resolveMode:     this.byIdResolveMode,
             targetObject:    this.byIdTargetObject || null,
             externalIdField: this.byIdExternalIdField || null,
-            excludedFields:  excludedFields.length  > 0 ? excludedFields  : null,
-            noHistoryFields: noHistoryFields.length > 0 ? noHistoryFields : null
+            excludedFields:  excluded.length  > 0 ? excluded  : null,
+            noHistoryFields: noHistory.length > 0 ? noHistory : null
         })
             .then(
                 auditLogId => {
                     this.isByIdRunning = false;
-                    this.startByIdAuditPoll();
+                    this.startPoll('byId', () => this.loadByIdAuditLogs(), () => this.byIdAuditLogs);
                     this.showToast('Anonymization Started', `Audit log: ${auditLogId}`, 'success');
                 },
                 err => {
@@ -719,29 +785,8 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
 
     loadByIdAuditLogs() {
         return getAuditLogsByid()
-            .then(logs => {
-                this.byIdAuditLogs = logs.map(log => ({
-                    ...log,
-                    statusClass:    this.computeStatusBadgeClass(log.TEKCO_Status__c),
-                    startFormatted: log.TEKCO_StartTime__c ? new Date(log.TEKCO_StartTime__c).toLocaleString() : '—',
-                    statsLine1:     `${log.TEKCO_RecordsProcessed__c ?? 0} processed`,
-                    statsLine2:     buildDeleteStatsLine(log.TEKCO_DocumentsDeleted__c ?? 0, log.TEKCO_HistoryRecordsDeleted__c ?? 0)
-                }));
-            })
+            .then(logs => { this.byIdAuditLogs = logs.map(mapAuditLog); })
             .catch(() => {});
-    }
-
-    startByIdAuditPoll() {
-        this.stopByIdAuditPoll();
-        this._byIdAuditTimer = setInterval(() => {
-            this.loadByIdAuditLogs().then(() => {
-                if (!this.byIdAuditLogs.some(log => log.TEKCO_Status__c === 'Running')) this.stopByIdAuditPoll();
-            });
-        }, AUDIT_POLL_INTERVAL_MS);
-    }
-
-    stopByIdAuditPoll() {
-        if (this._byIdAuditTimer) { clearInterval(this._byIdAuditTimer); this._byIdAuditTimer = null; }
     }
 
     _parseByIdInput() {
@@ -785,45 +830,11 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     get byIdLaunchLabel()         { return this.isByIdRunning ? 'Running...' : 'Launch Anonymization'; }
 
     get byIdFieldConfigsFiltered() {
-        let result = this.byIdFieldConfigs || [];
-        if (this.byIdFieldFilterText) {
-            const q = this.byIdFieldFilterText.toLowerCase();
-            result = result.filter(c => c.fieldApiName.toLowerCase().includes(q));
-        }
-        if (this.byIdFieldFilterRT && this.byIdFieldFilterRT !== '_all_') {
-            const isBlank = this.byIdFieldFilterRT === '_blank_';
-            result = result.filter(c => isBlank
-                ? recordTypesOf(c).length === 0
-                : recordTypesOf(c).includes(this.byIdFieldFilterRT));
-        }
-        return result;
+        return filterFieldConfigs(this.byIdFieldConfigs, this.byIdFieldFilterText, this.byIdFieldFilterRT, null);
     }
 
-    get byIdFieldFilterRtOptions() {
-        const seen = new Set();
-        const options = [{ label: 'All Record Types', value: '_all_' }];
-        (this.byIdFieldConfigs || []).forEach(c => {
-            const covered = recordTypesOf(c);
-            if (covered.length === 0) covered.push('');
-            covered.forEach(rt => {
-                if (seen.has(rt)) return;
-                seen.add(rt);
-                options.push({ label: rt || '(none)', value: rt || '_blank_' });
-            });
-        });
-        return options;
-    }
-
-    get byIdFieldConfigsByObject() {
-        const groupMap = {};
-        this.byIdFieldConfigsFiltered.forEach(cfg => {
-            if (!groupMap[cfg.objectApiName]) {
-                groupMap[cfg.objectApiName] = { objectApiName: cfg.objectApiName, fields: [] };
-            }
-            groupMap[cfg.objectApiName].fields.push(cfg);
-        });
-        return Object.values(groupMap);
-    }
+    get byIdFieldFilterRtOptions() { return recordTypeFilterOptions(this.byIdFieldConfigs); }
+    get byIdFieldConfigsByObject() { return groupByObject(this.byIdFieldConfigsFiltered); }
 
     get hasFieldConfigs()      { return this.fieldConfigs.length > 0; }
     get hasConfigFindings()    { return this.configFindings.length > 0; }
@@ -844,57 +855,11 @@ export default class TekcoDataAnonymizationAdmin extends LightningElement {
     }
 
     get fieldConfigsFiltered() {
-        let result = this.fieldConfigs || [];
-        if (this.selectedRecordTypes && this.selectedRecordTypes.length > 0) {
-            const selectedSet = new Set(this.selectedRecordTypes);
-            result = result.filter(c => {
-                const covered = recordTypesOf(c);
-                return covered.length === 0 || covered.some(rt => selectedSet.has(rt));
-            });
-        }
-        if (this.fieldFilterText) {
-            const q = this.fieldFilterText.toLowerCase();
-            result = result.filter(c => c.fieldApiName.toLowerCase().includes(q));
-        }
-        if (this.fieldFilterRT && this.fieldFilterRT !== '_all_') {
-            const isBlank = this.fieldFilterRT === '_blank_';
-            result = result.filter(c => isBlank
-                ? recordTypesOf(c).length === 0
-                : recordTypesOf(c).includes(this.fieldFilterRT));
-        }
-        return result;
+        return filterFieldConfigs(this.fieldConfigs, this.fieldFilterText, this.fieldFilterRT, this.selectedRecordTypes);
     }
 
-    get fieldFilterRtOptions() {
-        const seen = new Set();
-        const options = [{ label: 'All Record Types', value: '_all_' }];
-        (this.fieldConfigs || []).forEach(c => {
-            const covered = recordTypesOf(c);
-            if (covered.length === 0) covered.push('');
-            covered.forEach(rt => {
-                if (seen.has(rt)) return;
-                seen.add(rt);
-                options.push({ label: rt || '(none)', value: rt || '_blank_' });
-            });
-        });
-        return options;
-    }
-
-    get fieldConfigsByObject() {
-        const groupMap = {};
-        this.fieldConfigsFiltered.forEach(cfg => {
-            if (!groupMap[cfg.objectApiName]) {
-                groupMap[cfg.objectApiName] = { objectApiName: cfg.objectApiName, fields: [] };
-            }
-            groupMap[cfg.objectApiName].fields.push(cfg);
-        });
-        return Object.values(groupMap);
-    }
-
-    computeStatusBadgeClass(status) {
-        const map = { 'Success': 'badge badge-success', 'Running': 'badge badge-running', 'Partial': 'badge badge-partial', 'Failed': 'badge badge-failed', 'Refused': 'badge badge-failed', 'Aborted': 'badge badge-failed' };
-        return map[status] || 'badge';
-    }
+    get fieldFilterRtOptions() { return recordTypeFilterOptions(this.fieldConfigs); }
+    get fieldConfigsByObject() { return groupByObject(this.fieldConfigsFiltered); }
 
     showError(context, err) {
         console.error(`[TekcoAnonymizationAdmin] ${context}:`, extractErrorMessage(err));

@@ -4,7 +4,7 @@ private class TEKCO_AnonymizationSchedulerTest {
 
     @isTest
     static void scheduler_runsWithoutThrowing() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
 
         Test.startTest();
         new TEKCO_AnonymizationScheduler().execute(null);
@@ -16,7 +16,7 @@ private class TEKCO_AnonymizationSchedulerTest {
     /** Production: no run opened, one Refused row. */
     @isTest
     static void scheduler_onProduction_isRefusedAndLogged() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = false;
+        TEKCO_AnonymizationGuard.isSandboxCached = false;
 
         Test.startTest();
         new TEKCO_AnonymizationScheduler().execute(null);
@@ -41,7 +41,7 @@ private class TEKCO_AnonymizationSchedulerTest {
     /** Run in progress: refused, the running run is left untouched. */
     @isTest
     static void scheduler_whileARunIsInProgress_isRefusedAndLogged() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
         TEKCO_AnonymizationAuditLog__c running = new TEKCO_AnonymizationAuditLog__c(
             TEKCO_Status__c = 'Running', TEKCO_StartTime__c = Datetime.now(),
             TEKCO_RunMode__c = 'BY_CRITERIA'
@@ -64,7 +64,7 @@ private class TEKCO_AnonymizationSchedulerTest {
     /** The narrowed scope is recorded on the audit row. */
     @isTest
     static void scheduler_narrowedScope_isCarriedToTheAuditLog() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = false;
+        TEKCO_AnonymizationGuard.isSandboxCached = false;
 
         Test.startTest();
         new TEKCO_AnonymizationScheduler(

@@ -10,10 +10,14 @@ public inherited sharing class TEKCO_AnonymizationAuditService {
     public static final String RUN_MODE_BY_ID       = 'BY_ID';
     public static final String RUN_MODE_BY_CRITERIA = 'BY_CRITERIA';
 
+    public static String byIdFilterLabel(Integer recordCount) {
+        return RUN_MODE_BY_ID + ' (' + recordCount + ' record(s))';
+    }
+
     public static List<TEKCO_AnonymizationAuditLog__c> recentLogs(String runMode) {
         String legacyRuns = runMode == RUN_MODE_BY_ID
-            ? 'TEKCO_BrandFilter__c LIKE \'BY_ID%\''
-            : '(NOT TEKCO_BrandFilter__c LIKE \'BY_ID%\')';
+            ? 'TEKCO_BrandFilter__c LIKE :byIdPrefix'
+            : '(NOT TEKCO_BrandFilter__c LIKE :byIdPrefix)';
         return Database.queryWithBinds(
             'SELECT Name, TEKCO_ObjectApiName__c, TEKCO_BrandFilter__c, TEKCO_Status__c,'
             + ' TEKCO_RecordsProcessed__c, TEKCO_RecordsFailed__c,'
@@ -23,8 +27,47 @@ public inherited sharing class TEKCO_AnonymizationAuditService {
             + ' FROM TEKCO_AnonymizationAuditLog__c'
             + ' WHERE (TEKCO_RunMode__c = :runMode OR (TEKCO_RunMode__c = null AND ' + legacyRuns + '))'
             + ' ORDER BY TEKCO_StartTime__c DESC LIMIT 20',
-            new Map<String, Object>{ 'runMode' => runMode },
+            new Map<String, Object>{ 'runMode' => runMode, 'byIdPrefix' => RUN_MODE_BY_ID + '%' },
             AccessLevel.SYSTEM_MODE
+        );
+    }
+
+    public static List<TEKCO_AnonymizationAuditLog__c> runningLogs() {
+        return [
+            SELECT Id, Name, TEKCO_JobId__c, TEKCO_StartTime__c, TEKCO_TriggeredBy__r.Name,
+                   TEKCO_BypassSnapshot__c, TEKCO_ErrorMessage__c
+            FROM TEKCO_AnonymizationAuditLog__c
+            WHERE TEKCO_Status__c = :STATUS_RUNNING
+            ORDER BY TEKCO_StartTime__c DESC
+            LIMIT 50
+        ];
+    }
+
+    public static Id open(Boolean byId, String brandFilterLabel, String objectsLabel, String bypassSnapshot) {
+        TEKCO_AnonymizationAuditLog__c auditLog = new TEKCO_AnonymizationAuditLog__c(
+            TEKCO_TriggeredBy__c    = UserInfo.getUserId(),
+            TEKCO_BrandFilter__c    = brandFilterLabel,
+            TEKCO_ObjectApiName__c  = objectsLabel,
+            TEKCO_Status__c         = STATUS_RUNNING,
+            TEKCO_RunMode__c        = byId == true ? RUN_MODE_BY_ID : RUN_MODE_BY_CRITERIA,
+            TEKCO_BypassSnapshot__c = bypassSnapshot,
+            TEKCO_StartTime__c      = Datetime.now()
+        );
+        insert auditLog;
+        return auditLog.Id;
+    }
+
+    public static void recordRefused(String brandFilterLabel, String objectsLabel, String reason) {
+        Datetime now = Datetime.now();
+        insert new TEKCO_AnonymizationAuditLog__c(
+            TEKCO_TriggeredBy__c   = UserInfo.getUserId(),
+            TEKCO_BrandFilter__c   = brandFilterLabel,
+            TEKCO_ObjectApiName__c = objectsLabel,
+            TEKCO_RunMode__c       = RUN_MODE_BY_CRITERIA,
+            TEKCO_Status__c        = STATUS_REFUSED,
+            TEKCO_StartTime__c     = now,
+            TEKCO_EndTime__c       = now,
+            TEKCO_ErrorMessage__c  = errorMessage(new List<String>{ reason })
         );
     }
 

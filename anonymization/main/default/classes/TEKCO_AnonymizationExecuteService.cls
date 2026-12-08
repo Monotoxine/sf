@@ -48,11 +48,10 @@ public inherited sharing class TEKCO_AnonymizationExecuteService {
                 continue;
             }
 
-            Set<String> ruleRecordTypes = TEKCO_AnonymizationConfigSelector.recordTypesOf(fc);
-            if (!ruleRecordTypes.isEmpty()) {
+            if (TEKCO_AnonymizationConfigSelector.isRecordTypeScoped(fc)) {
                 Id recordTypeId = (Id) record.get('RecordTypeId');
                 String rtDvName = recordTypeId != null ? recordTypeDevNameById.get(recordTypeId) : null;
-                if (rtDvName == null || !ruleRecordTypes.contains(rtDvName)) continue;
+                if (!TEKCO_AnonymizationConfigSelector.appliesToRecordType(fc, rtDvName)) continue;
             }
 
             String currentValue;
@@ -97,11 +96,8 @@ public inherited sharing class TEKCO_AnonymizationExecuteService {
                     result.recordsProcessed++;
                 } else {
                     result.recordsFailed++;
-                    if (result.errors.size() < TEKCO_AnonymizationRunContext.MAX_CAPTURED_ERRORS) {
-                        List<String> msgs = new List<String>();
-                        for (Database.Error e : sr.getErrors()) msgs.add(e.getMessage());
-                        result.errors.add(TEKCO_AnonymizationRunContext.cap(sr.getId() + ': ' + String.join(msgs, '; ')));
-                    }
+                    TEKCO_AnonymizationRunContext.addCapped(result.errors,
+                        TEKCO_AnonymizationRunContext.dmlErrorLine(null, sr.getId(), sr.getErrors()));
                 }
             }
         }
@@ -112,11 +108,8 @@ public inherited sharing class TEKCO_AnonymizationExecuteService {
                     result.recordsProcessed++;
                 } else {
                     result.recordsFailed++;
-                    if (result.errors.size() < TEKCO_AnonymizationRunContext.MAX_CAPTURED_ERRORS) {
-                        List<String> msgs = new List<String>();
-                        for (Database.Error e : dr.getErrors()) msgs.add(e.getMessage());
-                        result.errors.add(TEKCO_AnonymizationRunContext.cap('Delete ' + dr.getId() + ': ' + String.join(msgs, '; ')));
-                    }
+                    TEKCO_AnonymizationRunContext.addCapped(result.errors,
+                        TEKCO_AnonymizationRunContext.dmlErrorLine('Delete', dr.getId(), dr.getErrors()));
                 }
             }
         }

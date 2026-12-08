@@ -43,7 +43,7 @@ public without sharing class TEKCO_AnonymizationChainRunner {
         }
 
         if (phase == TEKCO_AnonymizationRunContext.PHASE_CD) {
-            TEKCO_AnonymizationFieldConfig__mdt config = configByDevName(key);
+            TEKCO_AnonymizationFieldConfig__mdt config = TEKCO_AnonymizationConfigSelector.configByDevName(key);
             if (config == null || String.isBlank(config.TEKCO_ObjectApiName__c)) return null;
             if (ctx.byId && ctx.recordIdsFor(config.TEKCO_ObjectApiName__c).isEmpty()) return null;
             return Database.executeBatch(
@@ -72,6 +72,31 @@ public without sharing class TEKCO_AnonymizationChainRunner {
         );
     }
 
+    public static Boolean assertSandboxOrClose(
+        Id auditLogId,
+        TEKCO_AnonymizationBypassService.BypassSnapshot bypassSnapshot
+    ) {
+        try {
+            TEKCO_AnonymizationGuard.assertIsSandbox();
+            return true;
+        } catch (Exception e) {
+            TEKCO_AnonymizationBypassService.restoreQuietly(bypassSnapshot);
+            TEKCO_AnonymizationAuditService.closeFailed(
+                auditLogId, null, null, null, null, new List<String>(), e.getMessage()
+            );
+            return false;
+        }
+    }
+
+    public static void endStep(
+        Id jobId, String stepLabel, TEKCO_AnonymizationRunContext ctx, List<String> errors, Integer recordsFailed
+    ) {
+        ctx.addErrors(errors);
+        ctx.addFailed(recordsFailed);
+        recordChunkFailures(jobId, stepLabel, ctx);
+        startNext(ctx);
+    }
+
     /** Counts the chunks of a finished batch that threw and were rolled back. */
     public static void recordChunkFailures(Id jobId, String stepLabel, TEKCO_AnonymizationRunContext ctx) {
         if (jobId == null || ctx == null) return;
@@ -86,10 +111,35 @@ public without sharing class TEKCO_AnonymizationChainRunner {
         });
     }
 
-
-    public static TEKCO_AnonymizationFieldConfig__mdt configByDevName(String developerName) {
-        List<TEKCO_AnonymizationFieldConfig__mdt> configs =
-            TEKCO_AnonymizationConfigSelector.loadFieldConfigsByDevNames(new List<String>{ developerName });
-        return configs.isEmpty() ? null : configs[0];
+    public static Integer recoverAbandonedRuns() {
+        Integer recovered = 0;
+        for (TEKCO_AnonymizationGuard.AbandonedRun run : TEKCO_AnonymizationGuard.abandonedRuns()) {
+            String ending = 'Closed after its job '
+                + (run.job != null ? 'ended as ' + run.job.Status : 'never started or no longer exists')
+                + ' without reaching finish(). ';
+            if (String.isNotBlank(run.log.TEKCO_BypassSnapshot__c)) {
+                try {
+                    TEKCO_AnonymizationBypassService.restore(
+                        TEKCO_AnonymizationBypassService.deserialize(run.log.TEKCO_BypassSnapshot__c)
+                    );
+                    ending += 'The automation bypass of the user who launched it was restored.';
+                } catch (Exception e) {
+                    ending += 'Its bypass could not be restored (' + e.getMessage()
+                        + '): check the bypass settings of the user who launched it.';
+                }
+            } else {
+                ending += 'Its bypass state was not recorded: check the bypass settings of the user who launched it.';
+            }
+            TEKCO_AnonymizationAuditService.closeAbandoned(
+                run.log.Id,
+                run.job != null && run.job.Status == 'Aborted'
+                    ? TEKCO_AnonymizationAuditService.STATUS_ABORTED
+                    : TEKCO_AnonymizationAuditService.STATUS_FAILED,
+                ending,
+                run.log.TEKCO_ErrorMessage__c
+            );
+            recovered++;
+        }
+        return recovered;
     }
 }

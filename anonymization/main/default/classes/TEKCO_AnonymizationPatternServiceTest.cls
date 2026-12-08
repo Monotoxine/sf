@@ -28,7 +28,7 @@ private class TEKCO_AnonymizationPatternServiceTest {
     @isTest
     static void nameFirstLetter_uppercasesFirstChar() {
         TEKCO_AnonymizationOrgConfigService.resetCache();
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
 
         TEKCO_AnonymizationPattern__mdt pattern = activePattern('NAME_FIRST_LETTER');
 
@@ -43,7 +43,7 @@ private class TEKCO_AnonymizationPatternServiceTest {
 
     @isTest
     static void nameFirstLetterSfid_usesSalesforceIdDirectly() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
         TEKCO_AnonymizationPattern__mdt pattern = activePattern('NAME_FIRST_LETTER_SFID');
         pattern.TEKCO_ExternalIdField__c = 'TEKCO_FunctionalId__c';
 
@@ -59,7 +59,7 @@ private class TEKCO_AnonymizationPatternServiceTest {
 
     @isTest
     static void emailPlusExternalId_insertsIdAsAlias() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
 
         Account acc = new Account(Name = 'Test');
         insert acc;
@@ -84,7 +84,7 @@ private class TEKCO_AnonymizationPatternServiceTest {
 
     @isTest
     static void externalId_fallsBackToOrgConfigFieldWhenPatternFieldAbsent() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
         useOrgExternalIdField('AccountNumber');
 
         Account acc = new Account(Name = 'Test', AccountNumber = 'EXT12345');
@@ -106,7 +106,7 @@ private class TEKCO_AnonymizationPatternServiceTest {
 
     @isTest
     static void externalId_patternFieldWinsOverOrgConfig() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
         useOrgExternalIdField('AccountNumber');
 
         Account acc = new Account(Name = 'Test', AccountNumber = 'ORGFIELD', Site = 'PATTERNFIELD');
@@ -128,7 +128,7 @@ private class TEKCO_AnonymizationPatternServiceTest {
 
     @isTest
     static void externalId_sfidPatternNeverDivertsToOrgConfig() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
         useOrgExternalIdField('AccountNumber');
 
         Account acc = new Account(Name = 'Test', AccountNumber = 'EXT12345');
@@ -150,7 +150,7 @@ private class TEKCO_AnonymizationPatternServiceTest {
 
     @isTest
     static void externalId_patternDeclaringNoFieldIgnoresOrgConfig() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
         useOrgExternalIdField('AccountNumber');
 
         Account acc = new Account(Name = 'Test', AccountNumber = 'EXT12345');
@@ -235,52 +235,6 @@ private class TEKCO_AnonymizationPatternServiceTest {
         System.assertEquals('unchanged', result);
     }
 
-    @isTest
-    static void assertIsSandbox_cachedAfterFirstCall() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = null;
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
-
-        TEKCO_AnonymizationOrgConfigService.assertIsSandbox();
-        System.assertEquals(true, TEKCO_AnonymizationOrgConfigService.isSandboxCached, 'Cache populated');
-    }
-
-    @isTest
-    static void assertIsSandbox_throwsOnProduction() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = false;
-
-        try {
-            TEKCO_AnonymizationOrgConfigService.assertIsSandbox();
-            System.assert(false, 'Expected ProductionOrgException');
-        } catch (TEKCO_AnonymizationOrgConfigService.ProductionOrgException e) {
-            System.assert(e.getMessage().contains('ABORT'), 'Exception message must say ABORT');
-        }
-    }
-
-    @isTest
-    static void hasField_returnsTrueForExistingField() {
-        Boolean result = TEKCO_AnonymizationOrgConfigService.hasField('Account', 'Name');
-        System.assertEquals(true, result);
-    }
-
-    @isTest
-    static void hasField_returnsFalseForMissingField() {
-        Boolean result = TEKCO_AnonymizationOrgConfigService.hasField('Account', 'NonExistentField__xyz');
-        System.assertEquals(false, result);
-    }
-
-    @isTest
-    static void hasField_returnsFalseForMissingObject() {
-        Boolean result = TEKCO_AnonymizationOrgConfigService.hasField('NonExistentObject__xyz', 'Name');
-        System.assertEquals(false, result);
-    }
-
-    @isTest
-    static void hasField_returnsFalseForBlanks() {
-        System.assertEquals(false, TEKCO_AnonymizationOrgConfigService.hasField('', 'Name'));
-        System.assertEquals(false, TEKCO_AnonymizationOrgConfigService.hasField('Account', ''));
-        System.assertEquals(false, TEKCO_AnonymizationOrgConfigService.hasField(null, null));
-    }
-
     private static TEKCO_AnonymizationPattern__mdt regexPattern(String find, String replace) {
         return new TEKCO_AnonymizationPattern__mdt(
             DeveloperName         = 'REGEX',
@@ -346,15 +300,9 @@ private class TEKCO_AnonymizationPatternServiceTest {
         );
     }
 
-    private static void usePicklistBrandOrgConfig() {
-        TEKCO_AnonymizationOrgConfigService.OrgConfig cfg = new TEKCO_AnonymizationOrgConfigService.OrgConfig();
-        cfg.functionalIdField = 'TEKCO_FunctionalId__c';
-        TEKCO_AnonymizationOrgConfigService.setConfigForTest(cfg);
-    }
-
     @isTest
     static void ssnUnique_numbersEachBrandFromOneWithTheOriginalLength() {
-        usePicklistBrandOrgConfig();
+        TEKCO_AnonymizationTestFactory.usePicklistBrandOrgConfig();
         TEKCO_AnonymizationPattern__mdt pattern = activePattern('SSN_UNIQUE');
 
         System.assertEquals('00000000001', ssnUnique('12345678901', 'BR_VIT', pattern));
@@ -367,7 +315,7 @@ private class TEKCO_AnonymizationPatternServiceTest {
 
     @isTest
     static void ssnUnique_configuredLengthOverridesTheOriginalOne() {
-        usePicklistBrandOrgConfig();
+        TEKCO_AnonymizationTestFactory.usePicklistBrandOrgConfig();
         TEKCO_AnonymizationPattern__mdt pattern = activePattern('SSN_UNIQUE');
         pattern.TEKCO_SsnLength__c = 11;
 
@@ -377,7 +325,7 @@ private class TEKCO_AnonymizationPatternServiceTest {
 
     @isTest
     static void ssnUnique_continuesTheSavedNumberingAndSavesOnlyOnRequest() {
-        usePicklistBrandOrgConfig();
+        TEKCO_AnonymizationTestFactory.usePicklistBrandOrgConfig();
         insert new TEKCO_AnonymizationSequence__c(Name = 'BR_VIT', TEKCO_NextValue__c = 41);
         TEKCO_AnonymizationPattern__mdt pattern = activePattern('SSN_UNIQUE');
 
@@ -400,7 +348,7 @@ private class TEKCO_AnonymizationPatternServiceTest {
 
     @isTest
     static void ssnUnique_blankIsLeftUnchanged() {
-        usePicklistBrandOrgConfig();
+        TEKCO_AnonymizationTestFactory.usePicklistBrandOrgConfig();
         System.assertEquals(null, ssnUnique(null, 'BR_VIT', activePattern('SSN_UNIQUE')));
         TEKCO_AnonymizationPatternService.saveSsnSequences();
         System.assertEquals(0, [SELECT COUNT() FROM TEKCO_AnonymizationSequence__c]);

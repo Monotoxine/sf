@@ -113,7 +113,7 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
                 new Map<String, TEKCO_AnonymizationPattern__mdt>()
             );
 
-        System.assertNotEquals(null, TEKCO_AnonymizationScopeQueryBuilder.emailMessagePatternOf(selection.validConfigs), 'The lorem pattern is flagged');
+        System.assertNotEquals(null, TEKCO_AnonymizationConfigSelector.emailMessagePatternOf(selection.validConfigs), 'The lorem pattern is flagged');
         System.assert(selection.fields.contains('Status'),
             'Status decides mask-vs-delete, so it must be read');
     }
@@ -159,13 +159,6 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
     }
 
     /** Picklist-mode org (no brand object): brand scoping lands on TEKCO_Brand__c. */
-    private static void usePicklistBrandOrgConfig() {
-        TEKCO_AnonymizationOrgConfigService.OrgConfig cfg =
-            new TEKCO_AnonymizationOrgConfigService.OrgConfig();
-        cfg.functionalIdField = 'TEKCO_FunctionalId__c';
-        TEKCO_AnonymizationOrgConfigService.setConfigForTest(cfg);
-    }
-
     /** Brand-object org (Portugal shape): brand scoping traverses a lookup. */
     private static void useBrandObjectOrgConfig() {
         TEKCO_AnonymizationOrgConfigService.OrgConfig cfg =
@@ -179,7 +172,7 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
 
     @isTest
     static void buildFieldSelection_ssnUniqueReadsTheBrand() {
-        usePicklistBrandOrgConfig();
+        TEKCO_AnonymizationTestFactory.usePicklistBrandOrgConfig();
 
         TEKCO_AnonymizationScopeQueryBuilder.FieldSelection selection =
             TEKCO_AnonymizationScopeQueryBuilder.buildFieldSelection(
@@ -229,7 +222,7 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
 
     @isTest
     static void buildFieldScopeQuery_emailMessageFallsBackToTheParentCaseWhenAvailable() {
-        usePicklistBrandOrgConfig();
+        TEKCO_AnonymizationTestFactory.usePicklistBrandOrgConfig();
 
         String soql = TEKCO_AnonymizationScopeQueryBuilder.buildFieldScopeQuery(
             'EmailMessage', new Set<String>{ 'Id' }, new List<String>{ 'BRAND_A' }, null,
@@ -265,7 +258,7 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
         useNeutralOrgConfig();
 
         String soql = TEKCO_AnonymizationScopeQueryBuilder.buildContentDocScopeQuery(
-            'Account', null, new Set<String>{ 'O\'Brien' }, null, null
+            'Account', null, null, cdRules('O\'Brien'), null
         );
 
         System.assert(soql.contains('RecordType.DeveloperName IN (\'O\\\'Brien\')'),
@@ -278,7 +271,7 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
         useNeutralOrgConfig();
 
         String soql = TEKCO_AnonymizationScopeQueryBuilder.buildContentDocScopeQuery(
-            'Account', null, new Set<String>{ 'Patient' }, null, null
+            'Account', null, null, cdRules('Patient'), null
         );
 
         System.assertEquals(
@@ -292,7 +285,7 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
         useNeutralOrgConfig();
 
         String soql = TEKCO_AnonymizationScopeQueryBuilder.buildContentDocScopeQuery(
-            'Account', null, new Set<String>{ 'Prescriber', 'Patient' }, null, null
+            'Account', null, null, cdRules('Prescriber,Patient'), null
         );
 
         System.assertEquals(
@@ -514,11 +507,12 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
     static void recordTypeCondition_ignoresRecordTypesTheObjectDoesNotDeclare() {
         useNeutralOrgConfig();
 
-        System.assertEquals(null, TEKCO_AnonymizationScopeQueryBuilder.recordTypeCondition(
-            'Account',
-            new List<String>{ 'CTCCO_StandardContact' },
-            accountConfigs('ACCCO_Patient')),
-            'Un record type de Contact ne filtre pas une requete Account');
+        System.assertEquals('RecordType.DeveloperName IN (\'ACCCO_Patient\')',
+            TEKCO_AnonymizationScopeQueryBuilder.recordTypeCondition(
+                'Account',
+                new List<String>{ 'CTCCO_StandardContact' },
+                accountConfigs('ACCCO_Patient')),
+            'A Contact record type does not filter an Account query: the rules keep their own record types');
     }
 
     @isTest
@@ -586,8 +580,8 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
 
         String soql = TEKCO_AnonymizationScopeQueryBuilder.buildContentDocScopeQuery(
             'Account', null,
-            new Set<String>{ 'ACCCO_IndividualPerson', 'ACCCO_Patient' },
             new List<String>{ 'ACCCO_Patient' },
+            cdRules('ACCCO_IndividualPerson,ACCCO_Patient'),
             null
         );
 
@@ -603,8 +597,9 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
         useNeutralOrgConfig();
 
         String soql = TEKCO_AnonymizationScopeQueryBuilder.buildContentDocScopeQuery(
-            'Account', null, new Set<String>(),
+            'Account', null,
             new List<String>{ 'ACCCO_Patient' },
+            cdRules(null),
             null
         );
 
@@ -620,8 +615,9 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
         useNeutralOrgConfig();
 
         String soql = TEKCO_AnonymizationScopeQueryBuilder.buildContentDocScopeQuery(
-            'Account', null, new Set<String>(),
+            'Account', null,
             new List<String>{ 'NoSuchRecordType_xyz' },
+            cdRules(null),
             null
         );
 
@@ -639,9 +635,197 @@ private class TEKCO_AnonymizationScopeQueryBuilderTest {
                 },
                 null
             );
-        System.assertNotEquals(null, TEKCO_AnonymizationScopeQueryBuilder.emailMessagePatternOf(selection.validConfigs), 'The Case brand fallback applies');
+        System.assertNotEquals(null, TEKCO_AnonymizationConfigSelector.emailMessagePatternOf(selection.validConfigs), 'The Case brand fallback applies');
         System.assertEquals(false, selection.fields.contains('Status'), 'Status is only read to tell drafts apart');
         System.assertEquals('EMAIL_MESSAGE_DELETE',
-            TEKCO_AnonymizationScopeQueryBuilder.emailMessagePatternOf(selection.validConfigs));
+            TEKCO_AnonymizationConfigSelector.emailMessagePatternOf(selection.validConfigs));
+    }
+    private static List<TEKCO_AnonymizationFieldConfig__mdt> cdRules(String recordTypes) {
+        return new List<TEKCO_AnonymizationFieldConfig__mdt>{
+            new TEKCO_AnonymizationFieldConfig__mdt(
+                TEKCO_ObjectApiName__c           = 'Account',
+                TEKCO_PatternType__c             = 'DELETE_CONTENT_DOCUMENT',
+                TEKCO_RecordTypeDeveloperName__c = recordTypes
+            )
+        };
+    }
+
+    @isTest
+    static void brandCondition_nullForEmptyBrandSelection() {
+        TEKCO_AnonymizationTestFactory.usePicklistBrandOrgConfig();
+        System.assertEquals(null,
+            TEKCO_AnonymizationScopeQueryBuilder.brandCondition('Account', null, null));
+        System.assertEquals(null,
+            TEKCO_AnonymizationScopeQueryBuilder.brandCondition('Account', new List<String>(), null));
+    }
+
+    @isTest
+    static void brandCondition_brandObjectMode_probesFieldWithCForm() {
+        TEKCO_AnonymizationOrgConfigService.OrgConfig cfg = new TEKCO_AnonymizationOrgConfigService.OrgConfig();
+        cfg.brandObjectApiName       = 'ALH_Brand__c';
+        cfg.brandCodeField           = 'Name';
+        cfg.brandLookupFieldOnRecord = 'No_Such_Lookup__r';
+        TEKCO_AnonymizationOrgConfigService.setConfigForTest(cfg);
+
+        System.assertEquals(null,
+            TEKCO_AnonymizationScopeQueryBuilder.brandCondition('Account', new List<String>{ 'B1' }, null),
+            'A lookup absent from the object must yield no condition, not a broken query');
+    }
+
+    @isTest
+    static void brandCondition_picklistMode_usesFieldWhenPresent() {
+        TEKCO_AnonymizationTestFactory.usePicklistBrandOrgConfig();
+
+        String condition = TEKCO_AnonymizationScopeQueryBuilder.brandCondition(
+            'Account', new List<String>{ 'B1' }, null
+        );
+
+        Boolean hasBrandField =
+            TEKCO_AnonymizationOrgConfigService.hasField('Account', 'TEKCO_Brand__c');
+        Boolean hasCountryField =
+            TEKCO_AnonymizationOrgConfigService.hasField('Account', 'TEKCO_Country__c');
+        if (hasBrandField) {
+            System.assertEquals('TEKCO_Brand__c IN (\'B1\')', condition);
+        } else if (!hasCountryField) {
+            System.assertEquals(null, condition,
+                'No brand nor country field on Account in this org → no condition');
+        }
+    }
+
+    @isTest
+    static void brandCondition_nullWhenObjectCarriesNoBrandField() {
+        TEKCO_AnonymizationTestFactory.usePicklistBrandOrgConfig();
+
+        System.assertEquals(null,
+            TEKCO_AnonymizationScopeQueryBuilder.brandCondition(
+                'AsyncApexJob', new List<String>{ 'B1' }, null
+            ),
+            'An object with neither TEKCO_Brand__c nor TEKCO_Country__c must yield no condition');
+    }
+
+    @isTest
+    static void toInClause_escapesQuotes() {
+        System.assertEquals(
+            '\'B1\', \'O\\\'Brien\'',
+            TEKCO_AnonymizationScopeQueryBuilder.toInClause(new List<String>{ 'B1', 'O\'Brien' }),
+            'Values must be quoted, escaped and comma-joined'
+        );
+    }
+
+    @isTest
+    static void valueCondition_brandWithNoCountry_selectsNothing() {
+        System.assertEquals(TEKCO_AnonymizationScopeQueryBuilder.NO_RECORD_CONDITION,
+            TEKCO_AnonymizationScopeQueryBuilder.valueCondition('TEKCO_Country__c', 'TEKCO_Country__c', new List<String>(), false),
+            'A brand with no country must not drop the brand filter');
+        System.assertEquals('TEKCO_Country__c IN (\'FR\')',
+            TEKCO_AnonymizationScopeQueryBuilder.valueCondition('TEKCO_Country__c', 'TEKCO_Country__c', new List<String>{ 'FR' }, false));
+    }
+
+    @isTest
+    static void valueCondition_noBrand_selectsTheBlankValues() {
+        System.assertEquals('TEKCO_Brand__c = null',
+            TEKCO_AnonymizationScopeQueryBuilder.valueCondition('TEKCO_Brand__c', 'TEKCO_Brand__c', new List<String>(), true));
+        System.assertEquals('(TEKCO_Brand__c IN (\'B1\') OR TEKCO_Brand__c = null)',
+            TEKCO_AnonymizationScopeQueryBuilder.valueCondition('TEKCO_Brand__c', 'TEKCO_Brand__c', new List<String>{ 'B1' }, true));
+    }
+
+
+    @isTest
+    static void recordTypeCondition_unscopedRuleKeepsEverySelectedRecordType() {
+        useNeutralOrgConfig();
+        List<String> onAccount = new List<String>(TEKCO_AnonymizationOrgConfigService.recordTypeDevNames('Account'));
+        onAccount.sort();
+        if (onAccount.size() < 2) return;
+        String scopedType = onAccount[0];
+        String otherType  = onAccount[1];
+
+        String condition = TEKCO_AnonymizationScopeQueryBuilder.recordTypeCondition(
+            'Account',
+            new List<String>{ scopedType, otherType },
+            new List<TEKCO_AnonymizationFieldConfig__mdt>{
+                new TEKCO_AnonymizationFieldConfig__mdt(TEKCO_RecordTypeDeveloperName__c = scopedType),
+                new TEKCO_AnonymizationFieldConfig__mdt()
+            }
+        );
+
+        System.assert(condition.contains('\'' + scopedType + '\''), condition);
+        System.assert(condition.contains('\'' + otherType + '\''),
+            'The unscoped rule covers the other selected record type too: ' + condition);
+    }
+
+    @isTest
+    static void buildCountQuery_usesTheFiltersOfTheRulesItIsGiven() {
+        useNeutralOrgConfig();
+        List<TEKCO_AnonymizationFieldConfig__mdt> bothRules = new List<TEKCO_AnonymizationFieldConfig__mdt>{
+            withFilter('Name = \'A\''), withFilter('Name = \'B\'')
+        };
+
+        String both = TEKCO_AnonymizationScopeQueryBuilder.buildCountQuery('Contact', null, null, bothRules);
+        String one  = TEKCO_AnonymizationScopeQueryBuilder.buildCountQuery(
+            'Contact', null, null, new List<TEKCO_AnonymizationFieldConfig__mdt>{ bothRules[0] }
+        );
+
+        System.assert(both.startsWith('SELECT COUNT() FROM Contact WHERE '), both);
+        System.assert(both.contains('Name = \'B\''), both);
+        System.assert(!one.contains('Name = \'B\''),
+            'An unticked rule no longer widens the count: ' + one);
+    }
+
+
+    @isTest
+    static void brandFilter_nullWithoutABrandSelection() {
+        useNeutralOrgConfig();
+        System.assertEquals(null, TEKCO_AnonymizationScopeQueryBuilder.brandFilter('Account', null, null));
+    }
+
+    @isTest
+    static void brandFilter_saysAnObjectWithNeitherBrandNorCountryIsNotFiltered() {
+        useNeutralOrgConfig();
+        TEKCO_AnonymizationScopeQueryBuilder.BrandFilter filter =
+            TEKCO_AnonymizationScopeQueryBuilder.brandFilter('AsyncApexJob', new List<String>{ 'B1' }, null);
+        System.assertEquals(TEKCO_AnonymizationScopeQueryBuilder.NOT_FILTERED, filter.kind);
+        System.assertEquals(null, filter.condition);
+    }
+
+    @isTest
+    static void brandFilter_usesTheBrandFieldFirst() {
+        TEKCO_AnonymizationTestFactory.usePicklistBrandOrgConfig();
+        if (!TEKCO_AnonymizationOrgConfigService.hasField('Account', 'TEKCO_Brand__c')) return;
+        TEKCO_AnonymizationScopeQueryBuilder.BrandFilter filter =
+            TEKCO_AnonymizationScopeQueryBuilder.brandFilter('Account', new List<String>{ 'B1' }, null);
+        System.assertEquals(TEKCO_AnonymizationScopeQueryBuilder.FILTERED_BY_BRAND, filter.kind);
+        System.assertEquals('TEKCO_Brand__c IN (\'B1\')', filter.condition);
+    }
+
+    @isTest
+    static void brandFilter_fallsBackOnTheConfiguredRecordCountryField() {
+        if (TEKCO_AnonymizationOrgConfigService.hasField('Lead', 'TEKCO_Brand__c')) return;
+        TEKCO_AnonymizationOrgConfigService.OrgConfig cfg = new TEKCO_AnonymizationOrgConfigService.OrgConfig();
+        cfg.recordCountryField = 'Country';
+        TEKCO_AnonymizationOrgConfigService.setConfigForTest(cfg);
+
+        TEKCO_AnonymizationScopeQueryBuilder.BrandFilter filter =
+            TEKCO_AnonymizationScopeQueryBuilder.brandFilter('Lead', new List<String>{ 'NO_SUCH_BRAND' }, null);
+        System.assertEquals(TEKCO_AnonymizationScopeQueryBuilder.FILTERED_BY_COUNTRY, filter.kind);
+        System.assertEquals(TEKCO_AnonymizationScopeQueryBuilder.NO_RECORD_CONDITION, filter.condition,
+            'A brand with no country selects nothing on the configured country field');
+
+        cfg.recordCountryField = null;
+        TEKCO_AnonymizationOrgConfigService.setConfigForTest(cfg);
+        System.assertEquals(TEKCO_AnonymizationScopeQueryBuilder.NOT_FILTERED,
+            TEKCO_AnonymizationScopeQueryBuilder.brandFilter('Lead', new List<String>{ 'NO_SUCH_BRAND' }, null).kind,
+            'No country field configured: no brand filter');
+    }
+
+    @isTest
+    static void brandFilter_emailMessageFallsBackOnItsCaseBrand() {
+        TEKCO_AnonymizationTestFactory.usePicklistBrandOrgConfig();
+        if (!TEKCO_AnonymizationOrgConfigService.hasField('Case', 'TEKCO_Brand__c')) return;
+        TEKCO_AnonymizationScopeQueryBuilder.BrandFilter filter = TEKCO_AnonymizationScopeQueryBuilder.brandFilter(
+            'EmailMessage', new List<String>{ 'B1' },
+            new List<TEKCO_AnonymizationFieldConfig__mdt>{ config('EmailMessage', 'TextBody', 'EMAIL_MESSAGE_DELETE') }
+        );
+        System.assertEquals(TEKCO_AnonymizationScopeQueryBuilder.FILTERED_BY_CASE_BRAND, filter.kind);
+        System.assertEquals('Parent.TEKCO_Brand__c IN (\'B1\')', filter.condition);
     }
 }

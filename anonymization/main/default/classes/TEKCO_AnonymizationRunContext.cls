@@ -4,6 +4,9 @@ public class TEKCO_AnonymizationRunContext {
     public static final Integer MAX_ERROR_MSG_LENGTH   = 200;
     public static final Integer MAX_CAPTURED_ERRORS    = 50;
 
+    public static final String OBJECT_NOT_FOUND = 'Object not found in org, skipped: ';
+    public static final String QUERY_FAILED     = 'Failed to build query for ';
+
     public static final String PHASE_FIELD   = 'FIELD';
     public static final String PHASE_CD      = 'CD';
     public static final String PHASE_HISTORY = 'HISTORY';
@@ -73,6 +76,22 @@ public class TEKCO_AnonymizationRunContext {
 
     public void addChunksFailed(Integer count) {
         if (count != null) chunksFailed += count;
+    }
+
+    public class DeleteOutcome {
+        public Integer      recordsDeleted = 0;
+        public Integer      recordsFailed  = 0;
+        public List<String> errors         = new List<String>();
+    }
+
+    public static void addCapped(List<String> target, String message) {
+        if (target.size() < MAX_CAPTURED_ERRORS) target.add(cap(message));
+    }
+
+    public static String dmlErrorLine(String prefix, Id recordId, List<Database.Error> dmlErrors) {
+        List<String> messages = new List<String>();
+        for (Database.Error dmlError : dmlErrors) messages.add(dmlError.getMessage());
+        return (String.isBlank(prefix) ? '' : prefix + ' ') + recordId + ': ' + String.join(messages, '; ');
     }
 
     public static void appendCapped(List<String> target, List<String> newErrors) {

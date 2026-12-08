@@ -3,19 +3,6 @@
 private class TEKCO_AnonymizationLaunchServiceTest {
 
     /** First object carrying an active field-level config in THIS org, or null. */
-    private static String anyConfiguredObject() {
-        for (TEKCO_AnonymizationFieldConfig__mdt fc : [
-            SELECT TEKCO_ObjectApiName__c
-            FROM TEKCO_AnonymizationFieldConfig__mdt
-            WHERE TEKCO_IsActive__c = true
-              AND TEKCO_PatternType__c != 'DELETE_CONTENT_DOCUMENT'
-            LIMIT 1
-        ]) {
-            return fc.TEKCO_ObjectApiName__c;
-        }
-        return null;
-    }
-
     private static TEKCO_AnonymizationLaunchService.LaunchRequest baseRequest() {
         TEKCO_AnonymizationLaunchService.LaunchRequest request =
             new TEKCO_AnonymizationLaunchService.LaunchRequest();
@@ -42,7 +29,7 @@ private class TEKCO_AnonymizationLaunchServiceTest {
 
     @isTest
     static void launch_withNothingToDo_throwsAndOpensNoRun() {
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
         Integer logsBefore = [SELECT COUNT() FROM TEKCO_AnonymizationAuditLog__c];
 
         TEKCO_AnonymizationLaunchService.LaunchRequest request = baseRequest();
@@ -64,10 +51,10 @@ private class TEKCO_AnonymizationLaunchServiceTest {
 
     @isTest
     static void launch_withConfiguredObject_opensRunAndRecordsMode() {
-        String objectApiName = anyConfiguredObject();
+        String objectApiName = TEKCO_AnonymizationTestFactory.anyConfiguredObject();
         if (objectApiName == null) return;   // org without configuration: nothing to assert
 
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
 
         TEKCO_AnonymizationLaunchService.LaunchRequest request = baseRequest();
         request.byId             = false;
@@ -96,10 +83,10 @@ private class TEKCO_AnonymizationLaunchServiceTest {
     /** Same service, By ID mode: the run mode written to the log follows request.byId. */
     @isTest
     static void launch_byIdMode_recordsByIdOnTheLog() {
-        String objectApiName = anyConfiguredObject();
+        String objectApiName = TEKCO_AnonymizationTestFactory.anyConfiguredObject();
         if (objectApiName == null) return;
 
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
 
         TEKCO_AnonymizationLaunchService.LaunchRequest request = baseRequest();
         request.byId              = true;
@@ -120,7 +107,7 @@ private class TEKCO_AnonymizationLaunchServiceTest {
 
     @isTest
     static void launch_recordTypeFilter_keepsUnscopedConfigs() {
-        String objectApiName = anyConfiguredObject();
+        String objectApiName = TEKCO_AnonymizationTestFactory.anyConfiguredObject();
         if (objectApiName == null) return;
 
         Integer unscoped = [
@@ -130,7 +117,7 @@ private class TEKCO_AnonymizationLaunchServiceTest {
         ];
         if (unscoped == 0) return;   // this object is entirely record-type scoped
 
-        TEKCO_AnonymizationOrgConfigService.isSandboxCached = true;
+        TEKCO_AnonymizationGuard.isSandboxCached = true;
 
         TEKCO_AnonymizationLaunchService.LaunchRequest request = baseRequest();
         request.objectApiNames      = new List<String>{ objectApiName };
