@@ -7,6 +7,7 @@ concurrent-run refusal, and the scheduler.
 | Document | Read it for |
 |---|---|
 | [`DEPLOYMENT_AND_USAGE.md`](DEPLOYMENT_AND_USAGE.md) | Deploying to a standard TEKCO org, and using the tool day to day |
+| [`CONFIGURATION.md`](CONFIGURATION.md) | Patterns and field rules: what is anonymized, how, and how to add a rule |
 | [`DEPLOYMENT_NON_STANDARD_ORG.md`](DEPLOYMENT_NON_STANDARD_ORG.md) | An org that departs from the TEKCO schema conventions — Portugal (ALH) is the worked example |
 | [`SOLUTION_AND_ARCHITECTURE.md`](SOLUTION_AND_ARCHITECTURE.md) | How the tool is built, and why each safety mechanism is there |
 | [`TEST_PLAN.md`](TEST_PLAN.md) | Validating a deployment by hand in a sandbox — 70 cases, and the six that matter most |
